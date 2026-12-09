@@ -3,7 +3,7 @@ import { readNote } from "../src/frontmatter.ts";
 import { NoteChangedError, type PdfCandidate, type Prompts, type Review, type SourcePort, type VaultPort } from "../src/importer.ts";
 import type { ZoteroItem } from "../src/zotero.ts";
 
-export const enc = (s: string): ArrayBuffer => new TextEncoder().encode(s).buffer as ArrayBuffer;
+export const enc = (s: string): ArrayBuffer => new TextEncoder().encode(s).buffer;
 export const pdfBytes = (tag: string): ArrayBuffer => enc(`%PDF-1.7\n${tag}\n%%EOF\n`);
 
 /** In-memory vault with case-insensitive "disk" lookups, like macOS APFS. */

@@ -51,7 +51,7 @@ const RICH = [
   "",
 ].join("\n");
 
-test("diff: only defined, differing fields; absent source values preserve the note", () => {
+void test("diff: only defined, differing fields; absent source values preserve the note", () => {
   const d = doc(RICH);
   const changes = diffFields(d.data, [
     ["citekey", "doeSynthetic2021"],
@@ -70,7 +70,7 @@ test("diff: only defined, differing fields; absent source values preserve the no
   assert.deepEqual(diffFields({ authors: "Doe" }, [["authors", ["Doe"]]]).length, 1);
 });
 
-test("patch replaces entries in place, appends new keys, and keeps every other byte", () => {
+void test("patch replaces entries in place, appends new keys, and keeps every other byte", () => {
   const out = patch(RICH, [
     { key: "title", before: "Old   title", after: "New title" },
     { key: "authors", before: ["Doe, Jane"], after: ["Doe, Jane", "Example Consortium"] },
@@ -89,7 +89,7 @@ test("patch replaces entries in place, appends new keys, and keeps every other b
   assert.equal(after.abstract, 'Line one.\nLine "two".');
 });
 
-test("no frontmatter: a block is prepended and the body is untouched", () => {
+void test("no frontmatter: a block is prepended and the body is untouched", () => {
   const body = "# Notes\r\n\r\nSome prose.\r\n";
   const out = patch(body, [
     { key: "zotero_library", after: "user" },
@@ -99,19 +99,19 @@ test("no frontmatter: a block is prepended and the body is untouched", () => {
   assert.equal(patch("", [{ key: "a", after: "b" }]), '---\na: "b"\n---\n');
 });
 
-test("empty and CRLF frontmatter are patched with the note's line endings", () => {
+void test("empty and CRLF frontmatter are patched with the note's line endings", () => {
   assert.equal(patch("---\n---\nbody", [{ key: "doi", after: "10.1/x" }]), '---\ndoi: "10.1/x"\n---\nbody');
   const crlf = "---\r\ntitle: Old\r\nkeep: 1\r\n---\r\nbody\n";
   assert.equal(patch(crlf, [{ key: "title", before: "Old", after: "New" }]), '---\r\ntitle: "New"\r\nkeep: 1\r\n---\r\nbody\n');
   assert.equal(patch("---\nkeep: 1\n---", [{ key: "t", after: 1 }]), "---\nkeep: 1\nt: 1\n---");
 });
 
-test("no changes return the original text", () => {
+void test("no changes return the original text", () => {
   const r = patchNote(doc(RICH), [], parse);
   assert.deepEqual(r, { ok: true, text: RICH });
 });
 
-test("malformed or ambiguous frontmatter is refused", () => {
+void test("malformed or ambiguous frontmatter is refused", () => {
   assert.match(problem("---\ntitle: x\n"), /not closed/);
   assert.match(problem("---"), /not closed/);
   assert.match(problem("﻿---\na: 1\n---\n"), /byte-order mark/);
@@ -124,13 +124,13 @@ test("malformed or ambiguous frontmatter is refused", () => {
   assert.match(problem("---\n? complex\n: v\n---\n"), /not a simple property/);
 });
 
-test("quoted keys are recognised and kept", () => {
+void test("quoted keys are recognised and kept", () => {
   const text = "---\n\"my key\": 1\n'it''s': 2\ntitle: a\n---\n";
   assert.deepEqual(Object.keys(doc(text).data), ["my key", "it's", "title"]);
   assert.equal(patch(text, [{ key: "title", before: "a", after: "b" }]), "---\n\"my key\": 1\n'it''s': 2\ntitle: \"b\"\n---\n");
 });
 
-test("a patch that would not round-trip is refused", () => {
+void test("a patch that would not round-trip is refused", () => {
   // An alias elsewhere depends on the anchor in the entry being replaced.
   const r = patchNote(doc("---\ntitle: &t Old\ncopy: *t\n---\n"), [{ key: "title", before: "Old", after: "New" }], parse);
   assert.equal(r.ok, false);

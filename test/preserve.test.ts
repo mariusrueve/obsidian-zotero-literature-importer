@@ -50,7 +50,7 @@ const IDENTIFIED = [
 
 const zoteroNow = () => item({ citationKey: "doeSynthetic2021", url: "" });
 
-test("refresh: unchanged identified note gets no prompt and no writes", async () => {
+void test("refresh: unchanged identified note gets no prompt and no writes", async () => {
   const vault = new FakeVault({ "lit/moved.md": IDENTIFIED.replace('"oldKey2021"', '"doeSynthetic2021"') });
   const before = vault.snapshot();
   const { prompts: p, calls } = prompts({ update: () => true });
@@ -59,7 +59,7 @@ test("refresh: unchanged identified note gets no prompt and no writes", async ()
   assert.equal(vault.snapshot(), before);
 });
 
-test("refresh: a moved note with a changed citekey is found by identity; decline changes nothing", async () => {
+void test("refresh: a moved note with a changed citekey is found by identity; decline changes nothing", async () => {
   const vault = new FakeVault({ "lit/moved.md": IDENTIFIED, "paper/attachments/pdf/oldKey2021.pdf": pdfBytes("A") });
   const before = vault.snapshot();
   const { prompts: p, reviews } = prompts({ update: () => false });
@@ -71,7 +71,7 @@ test("refresh: a moved note with a changed citekey is found by identity; decline
   assert.equal(vault.snapshot(), before);
 });
 
-test("refresh: accepting changes only the previewed fields and keeps the path", async () => {
+void test("refresh: accepting changes only the previewed fields and keeps the path", async () => {
   const vault = new FakeVault({ "lit/moved.md": IDENTIFIED });
   const changed = zoteroNow();
   changed.data.title = "A Revised Title";
@@ -89,7 +89,7 @@ test("refresh: accepting changes only the previewed fields and keeps the path", 
   assert.deepEqual(vault.log, ["modify lit/moved.md"]);
 });
 
-test("refresh: an edit between preview and confirmation requires a fresh preview", async () => {
+void test("refresh: an edit between preview and confirmation requires a fresh preview", async () => {
   const vault = new FakeVault({ "lit/moved.md": IDENTIFIED });
   const edited = IDENTIFIED + "typed during preview\n";
   const { prompts: p } = prompts({
@@ -109,7 +109,7 @@ test("refresh: an edit between preview and confirmation requires a fresh preview
   assert.ok((vault.files.get("lit/moved.md") as string).endsWith("typed during preview\n"));
 });
 
-test("refresh: a failed write reports an error and leaves the note", async () => {
+void test("refresh: a failed write reports an error and leaves the note", async () => {
   const vault = new FakeVault({ "lit/moved.md": IDENTIFIED });
   vault.failReplace = new Error("disk full");
   const before = vault.snapshot();
@@ -119,7 +119,7 @@ test("refresh: a failed write reports an error and leaves the note", async () =>
 
 const SPARSE = "---\ntags: [to-read]\ndoi: https://doi.org/10.1234/TEST.5678\nrelation:\n  - \"[[WP1]]\"\n---\n" + BODY;
 
-test("adopt: a sparse same-citekey note is previewed with identity; decline changes nothing", async () => {
+void test("adopt: a sparse same-citekey note is previewed with identity; decline changes nothing", async () => {
   const vault = new FakeVault({ [NOTE]: SPARSE });
   const before = vault.snapshot();
   const { prompts: p, reviews, calls } = prompts({ update: () => false });
@@ -132,7 +132,7 @@ test("adopt: a sparse same-citekey note is previewed with identity; decline chan
   assert.equal(vault.snapshot(), before);
 });
 
-test("adopt: acceptance adds identity, keeps the body, and creates no attachments", async () => {
+void test("adopt: acceptance adds identity, keeps the body, and creates no attachments", async () => {
   const vault = new FakeVault({ [NOTE]: SPARSE });
   const out = await importPaper(item(), [A], deps(vault, prompts({ update: () => true }).prompts));
   assert.equal(out.kind, "updated");
@@ -148,7 +148,7 @@ test("adopt: acceptance adds identity, keeps the body, and creates no attachment
   assert.deepEqual(await importPaper(item(), [A], deps(vault)), { kind: "existing", notePath: NOTE });
 });
 
-test("adopt: a note without frontmatter gains it; the body stays byte-for-byte", async () => {
+void test("adopt: a note without frontmatter gains it; the body stays byte-for-byte", async () => {
   const vault = new FakeVault({ [NOTE]: BODY.trimStart() });
   const out = await importPaper(item(), [A], deps(vault, prompts({ update: () => true }).prompts));
   assert.equal(out.kind, "updated");
@@ -157,7 +157,7 @@ test("adopt: a note without frontmatter gains it; the body stays byte-for-byte",
   assert.ok(text.endsWith(`---\n${BODY.trimStart()}`));
 });
 
-test("adopt: a conflicting DOI stops before any prompt", async () => {
+void test("adopt: a conflicting DOI stops before any prompt", async () => {
   const vault = new FakeVault({ [NOTE]: "---\ndoi: 10.9999/other\n---\nbody" });
   const before = vault.snapshot();
   const { prompts: p, calls } = prompts({ update: () => true });
@@ -168,7 +168,7 @@ test("adopt: a conflicting DOI stops before any prompt", async () => {
   assert.equal(vault.snapshot(), before);
 });
 
-test("adopt: ambiguous YAML stops safely", async () => {
+void test("adopt: ambiguous YAML stops safely", async () => {
   for (const text of ["---\na: 1\na: 2\n---\n", "---\nbase: &b {x: 1}\n<<: *b\n---\n", "---\nno closing fence\n"]) {
     const vault = new FakeVault({ [NOTE]: text });
     const before = vault.snapshot();
@@ -186,7 +186,7 @@ const METADATA_ONLY = async () => {
   return vault;
 };
 
-test("Add PDF: copies the chosen file, links it, keeps the body", async () => {
+void test("Add PDF: copies the chosen file, links it, keeps the body", async () => {
   const vault = await METADATA_ONLY();
   const before = vault.files.get(NOTE) as string;
   const { prompts: p, calls } = prompts({ choose: (c) => c[1] });
@@ -206,7 +206,7 @@ test("Add PDF: copies the chosen file, links it, keeps the body", async () => {
   assert.equal(vault.snapshot(), snap);
 });
 
-test("Add PDF: an adopted note elsewhere names the PDF after its basename", async () => {
+void test("Add PDF: an adopted note elsewhere names the PDF after its basename", async () => {
   const vault = new FakeVault({ "notes/Doe 2021.md": '---\nzotero_library: "user"\nzotero_item_key: "ITEMAAAA"\n---\nbody' });
   const out = await addPdf("notes/Doe 2021.md", item(), [A], deps(vault));
   assert.equal(out.kind, "added");
@@ -214,7 +214,7 @@ test("Add PDF: an adopted note elsewhere names the PDF after its basename", asyn
   assert.match(vault.files.get("notes/Doe 2021.md") as string, /pdf: "\[\[paper\/attachments\/pdf\/Doe 2021\.pdf\]\]"\n---\nbody$/);
 });
 
-test("Add PDF: refuses unidentified notes, foreign links, and unrelated targets", async () => {
+void test("Add PDF: refuses unidentified notes, foreign links, and unrelated targets", async () => {
   const cases: Record<string, string | ArrayBuffer>[] = [
     { [NOTE]: "---\ntitle: x\n---\n" },
     { [NOTE]: '---\nzotero_library: "user"\nzotero_item_key: "ITEMAAAA"\npdf: "[[elsewhere.pdf]]"\n---\n', "elsewhere.pdf": pdfBytes("X") },
@@ -231,14 +231,14 @@ test("Add PDF: refuses unidentified notes, foreign links, and unrelated targets"
   }
 });
 
-test("Add PDF: a dangling link to the target is kept and the file restored", async () => {
+void test("Add PDF: a dangling link to the target is kept and the file restored", async () => {
   const text = `---\nzotero_library: "user"\nzotero_item_key: "ITEMAAAA"\npdf: "[[${PDF}]]"\n---\n`;
   const vault = new FakeVault({ [NOTE]: text });
   assert.equal((await addPdf(NOTE, item(), [A], deps(vault))).kind, "added");
   assert.equal(vault.files.get(NOTE), text.replace(`]]"\n---`, `]]"\nzotero_attachment_key: "ATTA"\n---`));
 });
 
-test("Add PDF: no readable PDF or a cancelled choice writes nothing", async () => {
+void test("Add PDF: no readable PDF or a cancelled choice writes nothing", async () => {
   const vault = await METADATA_ONLY();
   const before = vault.snapshot();
   const broken: PdfCandidate = { attachmentKey: "X", label: "x", problem: "missing" };
@@ -247,7 +247,7 @@ test("Add PDF: no readable PDF or a cancelled choice writes nothing", async () =
   assert.equal(vault.snapshot(), before);
 });
 
-test("Add PDF: a note edit during the choice stops before copying", async () => {
+void test("Add PDF: a note edit during the choice stops before copying", async () => {
   const vault = await METADATA_ONLY();
   const { prompts: p } = prompts({
     choose: (c) => {
@@ -259,7 +259,7 @@ test("Add PDF: a note edit during the choice stops before copying", async () => 
   assert.ok(!vault.files.has(PDF));
 });
 
-test("Add PDF: a note write failure rolls back the copy; retry after a failed rollback reuses it", async () => {
+void test("Add PDF: a note write failure rolls back the copy; retry after a failed rollback reuses it", async () => {
   const vault = await METADATA_ONLY();
   const before = vault.snapshot();
   vault.failReplace = new Error("disk full");

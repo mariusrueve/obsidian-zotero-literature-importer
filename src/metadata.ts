@@ -39,7 +39,7 @@ export function citekeyProblem(citekey: unknown): string | null {
   }
   const fix = "Change it in Zotero (Better BibTeX), then import again.";
   if (citekey !== citekey.trim()) return `The Citation Key “${citekey}” has leading or trailing whitespace. ${fix}`;
-  if (/[\u0000-\u001f\u007f]/.test(citekey)) return `The Citation Key contains control characters. ${fix}`;
+  if (/(?![\u0080-\u009f])\p{Cc}/u.test(citekey)) return `The Citation Key contains control characters. ${fix}`;
   const bad = citekey.match(UNSAFE_CHARS);
   if (bad) return `The Citation Key “${citekey}” contains “${bad[0]}”, which is unsafe in vault file names or links. ${fix}`;
   if (citekey.startsWith(".")) return `The Citation Key “${citekey}” starts with a dot, which would make a hidden file. ${fix}`;

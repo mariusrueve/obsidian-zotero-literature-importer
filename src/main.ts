@@ -41,8 +41,8 @@ export default class ZoteroLiteratureImporter extends Plugin {
       name: "Add PDF",
       checkCallback: (checking) => {
         const file = this.app.workspace.getActiveFile();
-        const key = file && this.app.metadataCache.getFileCache(file)?.frontmatter?.zotero_item_key;
-        if (!file || file.extension !== "md" || !key) return false;
+        const key: unknown = file && this.app.metadataCache.getFileCache(file)?.frontmatter?.zotero_item_key;
+        if (!file || file.extension !== "md" || !(typeof key === "string" || typeof key === "number") || key === "") return false;
         if (!checking) void this.serial.run(() => this.addPdfTo(file, String(key)));
         return true;
       },
@@ -52,7 +52,7 @@ export default class ZoteroLiteratureImporter extends Plugin {
       name: "Extract PDF text",
       checkCallback: (checking) => {
         const file = this.app.workspace.getActiveFile();
-        const pdf = file && this.app.metadataCache.getFileCache(file)?.frontmatter?.pdf;
+        const pdf: unknown = file && this.app.metadataCache.getFileCache(file)?.frontmatter?.pdf;
         if (!file || file.extension !== "md" || !pdf) return false;
         if (!checking) void this.serial.run(() => this.extractFrom(file));
         return true;
@@ -403,9 +403,8 @@ class MetadataOnlyModal extends Modal {
 function describe(value: unknown): string {
   if (value === undefined) return "(not set)";
   if (value === null || value === "") return "(empty)";
-  if (Array.isArray(value)) return value.length ? value.map((v) => String(v)).join("\n") : "(empty list)";
-  if (value !== null && typeof value === "object") return JSON.stringify(value);
-  return String(value);
+  if (Array.isArray(value)) return value.length ? value.map(describe).join("\n") : "(empty list)";
+  return typeof value === "string" ? value : JSON.stringify(value);
 }
 
 class ReviewModal extends Modal {
@@ -456,8 +455,7 @@ class ReviewModal extends Modal {
     tr.createEl("td", { text: c.key });
     for (const v of ["before" in c ? c.before : undefined, c.after]) {
       const td = tr.createEl("td", { text: describe(v) });
-      td.style.whiteSpace = "pre-wrap";
-      td.style.verticalAlign = "top";
+      td.addClass("zotero-literature-importer-value");
     }
   }
 
@@ -499,7 +497,7 @@ class ReplaceModal extends Modal {
     contentEl.createEl("p", { text: "Replacing it discards its current contents." });
     new Setting(contentEl)
       .addButton((b) => b.setButtonText("Keep current file").onClick(() => this.finish(false)))
-      .addButton((b) => b.setButtonText("Replace").setWarning().onClick(() => this.finish(true)));
+      .addButton((b) => b.setButtonText("Replace").setDestructive().onClick(() => this.finish(true)));
   }
 
   private finish(ok: boolean): void {

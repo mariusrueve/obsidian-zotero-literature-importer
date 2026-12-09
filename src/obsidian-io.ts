@@ -73,13 +73,13 @@ export class ObsidianVault implements VaultPort {
 
   async remove(path: string): Promise<void> {
     const f = this.app.vault.getAbstractFileByPath(path);
-    if (f instanceof TFile || f instanceof TFolder) await this.app.vault.delete(f, true);
+    if (f instanceof TFile || f instanceof TFolder) await this.app.fileManager.trashFile(f);
   }
 }
 
 export const localSource: SourcePort = {
   async readFile(absolutePath: string): Promise<ArrayBuffer> {
     const buf = await readFile(absolutePath);
-    return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
+    return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
   },
 };

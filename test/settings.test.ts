@@ -24,39 +24,39 @@ const importDeps = (vault: FakeVault, layout: Layout) => ({ vault, source: sourc
 const extractDeps = (vault: FakeVault, layout: Layout) => ({ vault, reader: pdfjsReader(), parse, layout, confirmReplace: async () => false });
 const PDF_TEXT = buildPdf([["Alpha page one"], ["Beta page two"]]);
 
-test("normalizeFolder trims, converts backslashes, and drops edge and empty segments", () => {
+void test("normalizeFolder trims, converts backslashes, and drops edge and empty segments", () => {
   assert.equal(normalizeFolder("  Literature\\Papers//2026/ "), "Literature/Papers/2026");
   assert.equal(normalizeFolder("/"), "");
   assert.equal(normalizeFolder(""), "");
 });
 
-test("folderProblem accepts vault folders and the root, rejects escapes and unsafe names", () => {
-  for (const ok of ["", "paper", "Literature/Papers", "Zettel Kasten/Quellen", "Lïteratur"]) assert.equal(folderProblem(ok), null, ok);
+void test("folderProblem accepts vault folders and the root, rejects escapes and unsafe names", () => {
+  for (const ok of ["", "/", "paper", "Literature/Papers", "Zettel Kasten/Quellen", "Lïteratur"]) assert.equal(folderProblem(ok), null, ok);
   for (const bad of ["/abs", "\\abs", "C:\\Users", "c:/x", "a/../b", "./a", ".obsidian", "a/.hidden", "a./b", "a:b", "a#b", "a[b]", "a|b", "a\u0001b"]) {
     assert.ok(folderProblem(bad), bad);
   }
 });
 
-test("portProblem accepts 1–65535 only", () => {
+void test("portProblem accepts 1–65535 only", () => {
   for (const ok of ["1", "23119", " 65535 "]) assert.equal(portProblem(ok), null, ok);
   for (const bad of ["", "0", "65536", "-1", "80.5", "abc", "1e3"]) assert.ok(portProblem(bad), bad);
 });
 
-test("settingsFrom falls back per entry for missing or invalid saved data", () => {
+void test("settingsFrom falls back per entry for missing or invalid saved data", () => {
   assert.deepEqual(settingsFrom(null), DEFAULT_SETTINGS);
   assert.deepEqual(settingsFrom("junk"), DEFAULT_SETTINGS);
   assert.deepEqual(settingsFrom({ notes: " Lit/ ", pdfs: "../x", fulltext: 7, port: 70000 }), { ...DEFAULT_SETTINGS, notes: "Lit" });
   assert.deepEqual(settingsFrom({ notes: "", pdfs: "", fulltext: "", port: 23120 }), { notes: "", pdfs: "", fulltext: "", port: 23120 });
 });
 
-test("folderChain lists each ancestor once, outermost first; inFolder handles the root", () => {
+void test("folderChain lists each ancestor once, outermost first; inFolder handles the root", () => {
   assert.deepEqual(folderChain("a/b/c", "a/d", ""), ["a", "a/b", "a/b/c", "a/d"]);
   assert.deepEqual(folderChain(""), []);
   assert.equal(inFolder("", "x.md"), "x.md");
   assert.equal(inFolder("a/b", "x.md"), "a/b/x.md");
 });
 
-test("import into nested custom folders creates each folder and links the PDF there", async () => {
+void test("import into nested custom folders creates each folder and links the PDF there", async () => {
   const vault = new FakeVault();
   const layout = { notes: "Lit/Papers", pdfs: "Files/PDF", fulltext: "Files/Text" };
   const out = await importPaper(item(), [A], importDeps(vault, layout));
@@ -65,7 +65,7 @@ test("import into nested custom folders creates each folder and links the PDF th
   assert.match(vault.files.get(out.notePath) as string, /pdf: "\[\[Files\/PDF\/doeSynthetic2021\.pdf\]\]"/);
 });
 
-test("notes, PDFs, and full text all at the vault root", async () => {
+void test("notes, PDFs, and full text all at the vault root", async () => {
   const root = { notes: "", pdfs: "", fulltext: "" };
   const vault = new FakeVault();
   const deps = { ...importDeps(vault, root), source: new FakeSource({ "/src/a.pdf": PDF_TEXT }) };
@@ -77,14 +77,14 @@ test("notes, PDFs, and full text all at the vault root", async () => {
   assert.deepEqual(vault.log.filter((l) => l.startsWith("mkdir")), []);
 });
 
-test("a case-only variant of a configured folder is a conflict", async () => {
+void test("a case-only variant of a configured folder is a conflict", async () => {
   const vault = new FakeVault({ "lit/other.md": "x" });
   const out = await importPaper(item(), [A], importDeps(vault, { ...DEFAULT_SETTINGS, notes: "Lit" }));
   assert.equal(out.kind, "conflict");
   assert.equal(vault.files.size, 1);
 });
 
-test("after the PDF folder changes, Add PDF treats the note's PDF in the old folder as present", async () => {
+void test("after the PDF folder changes, Add PDF treats the note's PDF in the old folder as present", async () => {
   const old = "paper/attachments/pdf/doeSynthetic2021.pdf";
   const note = `---\nzotero_library: "user"\nzotero_item_key: "ITEMAAAA"\npdf: "[[${old}]]"\n---\nbody`;
   const vault = new FakeVault({ "paper/doeSynthetic2021.md": note, [old]: pdfBytes("A") });
@@ -94,7 +94,7 @@ test("after the PDF folder changes, Add PDF treats the note's PDF in the old fol
   assert.equal(vault.snapshot(), snap);
 });
 
-test("extraction writes to the configured folder, and a linked derivative keeps its place", async () => {
+void test("extraction writes to the configured folder, and a linked derivative keeps its place", async () => {
   const pdf = "Files/PDF/doeSynthetic2021.pdf";
   const note = `---\ncitekey: "doeSynthetic2021"\npdf: "[[${pdf}]]"\n---\nbody\n`;
   const vault = new FakeVault({ "Lit/doeSynthetic2021.md": note, [pdf]: PDF_TEXT });

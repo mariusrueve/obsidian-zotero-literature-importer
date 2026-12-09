@@ -13,14 +13,20 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test \"test/**/*.test.ts\"",
     "build": "npm run typecheck && node esbuild.config.mjs",
-    "dev:install": "npm run build && mkdir -p .dev-vault/.obsidian/plugins/zotero-literature-importer && cp main.js manifest.json .dev-vault/.obsidian/plugins/zotero-literature-importer/"
+    "dev:install": "npm run build && mkdir -p .dev-vault/.obsidian/plugins/zotero-literature-importer && cp main.js manifest.json styles.css .dev-vault/.obsidian/plugins/zotero-literature-importer/",
+    "lint": "eslint . --max-warnings 0"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@types/node": "22.20.7",
     "esbuild": "0.28.2",
-    "obsidian": "1.14.4",
+    "eslint": "10.16.0",
+    "eslint-plugin-obsidianmd": "0.6.0",
+    "globals": "17.15.0",
+    "obsidian": "1.16.0",
     "pdfjs-dist": "6.5.438",
     "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0",
     "yaml": "2.9.1"
   }
 }

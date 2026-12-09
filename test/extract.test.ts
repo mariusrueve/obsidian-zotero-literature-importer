@@ -53,7 +53,7 @@ function pageSection(doc: string, page: number): string {
   return doc.slice(start, next === -1 ? undefined : next);
 }
 
-test("runsToText joins runs at line ends and neutralizes comments and control characters", () => {
+void test("runsToText joins runs at line ends and neutralizes comments and control characters", () => {
   const runs = [
     { str: "a\u0001b", hasEOL: false },
     { str: " c   ", hasEOL: true },
@@ -66,7 +66,7 @@ test("runsToText joins runs at line ends and neutralizes comments and control ch
   assert.equal(runsToText([{ str: "  ", hasEOL: true }]), "");
 });
 
-test("extracts each page under its one-based marker with provenance, then links the note", async () => {
+void test("extracts each page under its one-based marker with provenance, then links the note", async () => {
   const { vault, deps } = setup();
   const out = await extractPdfText(NOTE, deps);
   assert.equal(out.kind, "extracted");
@@ -97,7 +97,7 @@ test("extracts each page under its one-based marker with provenance, then links 
   );
 });
 
-test("re-extracting an unchanged PDF writes nothing", async () => {
+void test("re-extracting an unchanged PDF writes nothing", async () => {
   const { vault, deps } = setup();
   await extractPdfText(NOTE, deps);
   const before = vault.snapshot();
@@ -108,7 +108,7 @@ test("re-extracting an unchanged PDF writes nothing", async () => {
   assert.deepEqual(vault.log, []);
 });
 
-test("an edited derivative is replaced only after confirmation", async () => {
+void test("an edited derivative is replaced only after confirmation", async () => {
   const { vault, deps, asked, answerWith } = setup();
   await extractPdfText(NOTE, deps);
   const edited = text(vault, OUT).replace("Beta okapi two", "Beta okapi two (my edit)");
@@ -125,7 +125,7 @@ test("an edited derivative is replaced only after confirmation", async () => {
   assert.doesNotMatch(text(vault, OUT), /my edit/);
 });
 
-test("a changed PDF names the reason before replacing", async () => {
+void test("a changed PDF names the reason before replacing", async () => {
   const { vault, deps, asked, answerWith } = setup();
   await extractPdfText(NOTE, deps);
   vault.files.set(PDF, buildPdf([["Alpha zebrafinch one"], ["Delta changed"]]));
@@ -136,7 +136,7 @@ test("a changed PDF names the reason before replacing", async () => {
   assert.match(text(vault, OUT), /Delta changed/);
 });
 
-test("a human file at the target is a conflict and survives", async () => {
+void test("a human file at the target is a conflict and survives", async () => {
   const human = "# My own fulltext notes\n";
   const { vault, deps, asked } = setup(MULTI, NOTE_TEXT, { [OUT]: human });
   const before = vault.snapshot();
@@ -146,7 +146,7 @@ test("a human file at the target is a conflict and survives", async () => {
   assert.equal(vault.snapshot(), before);
 });
 
-test("blank pages are reported and marked, not represented as complete", async () => {
+void test("blank pages are reported and marked, not represented as complete", async () => {
   const { vault, deps } = setup(buildPdf([["Page one words"], null, "image", ["Page four words"]]));
   const out = await extractPdfText(NOTE, deps);
   assert.ok(out.kind === "extracted");
@@ -159,17 +159,17 @@ test("blank pages are reported and marked, not represented as complete", async (
   assert.match(pageSection(doc, 4), /Page four words/);
 });
 
-test("an image-only PDF writes nothing and says so", async () => {
+void test("an image-only PDF writes nothing and says so", async () => {
   const { vault, deps } = setup(buildPdf(["image", "image"]));
   const before = vault.snapshot();
   assert.deepEqual(await extractPdfText(NOTE, deps), { kind: "no-text", pdfPath: PDF, pages: 2 });
   assert.equal(vault.snapshot(), before);
 });
 
-test("encrypted and invalid PDFs write nothing", async () => {
+void test("encrypted and invalid PDFs write nothing", async () => {
   for (const [pdf, reason] of [
     [buildPdf([["Secret words"]], { userPassword: "secret" }), "encrypted"],
-    [new TextEncoder().encode("%PDF-1.7\nnot really a pdf\n%%EOF\n").buffer as ArrayBuffer, "unreadable"],
+    [new TextEncoder().encode("%PDF-1.7\nnot really a pdf\n%%EOF\n").buffer, "unreadable"],
   ] as const) {
     const { vault, deps } = setup(pdf);
     const before = vault.snapshot();
@@ -180,7 +180,7 @@ test("encrypted and invalid PDFs write nothing", async () => {
   }
 });
 
-test("a fulltext property pointing elsewhere stops before writing", async () => {
+void test("a fulltext property pointing elsewhere stops before writing", async () => {
   const note = NOTE_TEXT.replace("relation: []", 'relation: []\nfulltext: "[[my-own-text.md]]"');
   const { vault, deps } = setup(MULTI, note, { "my-own-text.md": "mine\n" });
   const before = vault.snapshot();
@@ -189,7 +189,7 @@ test("a fulltext property pointing elsewhere stops before writing", async () => 
   assert.equal(vault.snapshot(), before);
 });
 
-test("an existing dangling link to the target is kept, not duplicated", async () => {
+void test("an existing dangling link to the target is kept, not duplicated", async () => {
   const note = NOTE_TEXT.replace("relation: []", `relation: []\nfulltext: "[[${OUT}]]"`);
   const { vault, deps } = setup(MULTI, note);
   const out = await extractPdfText(NOTE, deps);
@@ -197,7 +197,7 @@ test("an existing dangling link to the target is kept, not duplicated", async ()
   assert.equal(text(vault, NOTE), note);
 });
 
-test("a note without a vault PDF is told to run Add PDF", async () => {
+void test("a note without a vault PDF is told to run Add PDF", async () => {
   const { deps } = setup(MULTI, NOTE_TEXT.replace(/^pdf: .*\n/m, ""));
   const out = await extractPdfText(NOTE, deps);
   assert.equal(out.kind, "no-pdf");
@@ -205,7 +205,7 @@ test("a note without a vault PDF is told to run Add PDF", async () => {
   assert.equal((await extractPdfText(NOTE, dangling.deps)).kind, "no-pdf");
 });
 
-test("a failed note write after output leaves a derivative that a retry reuses and links", async () => {
+void test("a failed note write after output leaves a derivative that a retry reuses and links", async () => {
   const { vault, deps } = setup();
   vault.failReplace = new Error("disk full");
   await assert.rejects(extractPdfText(NOTE, deps), (e: Error) => e instanceof ExtractError && /Extract again to link it/.test(e.message));
@@ -218,7 +218,7 @@ test("a failed note write after output leaves a derivative that a retry reuses a
   assert.equal(fm(text(vault, NOTE)).fulltext, `[[${OUT}]]`);
 });
 
-test("output is named after the resolved PDF basename, not the note", async () => {
+void test("output is named after the resolved PDF basename, not the note", async () => {
   const moved = "elsewhere/Renamed note.md";
   const vault = new FakeVault({ [moved]: NOTE_TEXT, [PDF]: MULTI });
   const out = await extractPdfText(moved, { vault, reader, parse, layout: DEFAULT_LAYOUT, confirmReplace: async () => false });

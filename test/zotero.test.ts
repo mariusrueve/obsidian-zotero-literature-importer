@@ -35,7 +35,7 @@ async function rejectsKind(p: Promise<unknown>, kind: string) {
   await assert.rejects(p, (e: unknown) => e instanceof ZoteroError && e.kind === kind);
 }
 
-test("search pages past the first page and ranks exact citekey first", async () => {
+void test("search pages past the first page and ranks exact citekey first", async () => {
   const all = Array.from({ length: 7 }, (_, i) => entry(`K${i}`, i === 6 ? "smith2020" : `smith2020${i}`));
   const seen: string[] = [];
   const client = new ZoteroClient(pagedTransport(all, seen), { pageSize: 3 });
@@ -47,26 +47,26 @@ test("search pages past the first page and ranks exact citekey first", async () 
   assert.equal(res.truncated, false);
 });
 
-test("findByCitekey is exact and case-sensitive", async () => {
+void test("findByCitekey is exact and case-sensitive", async () => {
   const all = [entry("A", "Smith2020"), entry("B", "smith2020a"), entry("C", "smith2020")];
   const client = new ZoteroClient(pagedTransport(all), { pageSize: 2 });
   assert.deepEqual((await client.findByCitekey("smith2020")).map((i) => i.key), ["C"]);
 });
 
-test("search excludes standalone attachments and notes", async () => {
+void test("search excludes standalone attachments and notes", async () => {
   const all = [entry("A", "a"), entry("N", "", "note"), entry("P", "", "attachment")];
   const client = new ZoteroClient(pagedTransport(all));
   assert.deepEqual((await client.search("x")).items.map((i) => i.key), ["A"]);
 });
 
-test("search stops at maxPages and reports truncation", async () => {
+void test("search stops at maxPages and reports truncation", async () => {
   const all = Array.from({ length: 10 }, (_, i) => entry(`K${i}`, `k${i}`));
   const res = await new ZoteroClient(pagedTransport(all), { pageSize: 2, maxPages: 2 }).search("k");
   assert.equal(res.items.length, 4);
   assert.equal(res.truncated, true);
 });
 
-test("distinct errors: disabled, not found, http, malformed", async () => {
+void test("distinct errors: disabled, not found, http, malformed", async () => {
   const mk = (r: HttpResponse) => new ZoteroClient(async () => r);
   await rejectsKind(mk({ status: 403, headers: {}, body: "Local API is not enabled" }).ping(), "disabled");
   await rejectsKind(mk({ status: 404, headers: {}, body: "" }).getItem("X"), "not-found");
@@ -77,7 +77,7 @@ test("distinct errors: disabled, not found, http, malformed", async () => {
   await rejectsKind(mk(ok([], { "total-results": "abc" })).search("x"), "malformed");
 });
 
-test("offline: connection refused on loopback", async () => {
+void test("offline: connection refused on loopback", async () => {
   const srv = createServer();
   await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
   const port = (srv.address() as { port: number }).port;
@@ -85,7 +85,7 @@ test("offline: connection refused on loopback", async () => {
   await rejectsKind(new ZoteroClient(loopbackTransport({ port })).ping(), "offline");
 });
 
-test("children keep only PDF attachments with local link modes", async () => {
+void test("children keep only PDF attachments with local link modes", async () => {
   const kids = [
     { ...entry("P1", ""), data: { key: "P1", itemType: "attachment", contentType: "application/pdf", linkMode: "imported_url", title: "Full Text PDF", filename: "a.pdf" } },
     { ...entry("P2", ""), data: { key: "P2", itemType: "attachment", contentType: "application/pdf", linkMode: "linked_file", title: "Linked" } },
@@ -97,7 +97,7 @@ test("children keep only PDF attachments with local link modes", async () => {
   assert.deepEqual(pdfs.map((p) => [p.key, p.linkMode]), [["P1", "imported_url"], ["P2", "linked_file"]]);
 });
 
-test("file URL decodes spaces and non-ASCII; non-file URLs are rejected", async () => {
+void test("file URL decodes spaces and non-ASCII; non-file URLs are rejected", async () => {
   const path = "/tmp/Linked Tëst Paper.pdf"; // NFD, as Zotero returns it
   const url = pathToFileURL(path).href;
   const client = new ZoteroClient(async () => ({ status: 200, headers: { "content-type": "text/plain" }, body: url + "\n" }));
@@ -105,7 +105,7 @@ test("file URL decodes spaces and non-ASCII; non-file URLs are rejected", async 
   await rejectsKind(new ZoteroClient(async () => ok("https://example.org/x.pdf")).resolveAttachmentPath("A"), "malformed");
 });
 
-test("checkReadablePdf distinguishes missing, directory, non-PDF, and PDF", async () => {
+void test("checkReadablePdf distinguishes missing, directory, non-PDF, and PDF", async () => {
   const dir = await mkdtemp(join(tmpdir(), "zli-"));
   try {
     await writeFile(join(dir, "ok.pdf"), "%PDF-1.4\n");

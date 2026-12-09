@@ -33,6 +33,7 @@ export function normalizeFolder(value: string): string {
 /** Why a typed folder cannot hold plugin files, or null when it can. Checks the raw value. */
 export function folderProblem(value: string): string | null {
   const raw = value.trim();
+  if (raw === "/") return null; // The folder picker spells the vault root "/".
   if (/^[\\/]/.test(raw) || /^[A-Za-z]:/.test(raw)) return "Use a folder inside the vault, not an absolute path.";
   for (const segment of normalizeFolder(raw).split("/")) {
     if (segment === "") continue;
@@ -41,7 +42,7 @@ export function folderProblem(value: string): string | null {
     if (segment.endsWith(".")) return `“${segment}” ends with a dot, which Windows does not allow.`;
     const bad = segment.match(UNSAFE_CHARS);
     if (bad) return `“${segment}” contains “${bad[0]}”, which is unsafe in vault paths or links.`;
-    if (/[\u0000-\u001f\u007f]/.test(segment)) return "Folder names cannot contain control characters.";
+    if (/(?![\u0080-\u009f])\p{Cc}/u.test(segment)) return "Folder names cannot contain control characters.";
   }
   return null;
 }
