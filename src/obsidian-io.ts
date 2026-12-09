@@ -1,7 +1,7 @@
 // Obsidian and local-filesystem adapters for the importer ports.
 import { readFile } from "node:fs/promises";
-import { type App, TFile, TFolder, getFrontMatterInfo, parseYaml } from "obsidian";
-import type { Identity, SourcePort, VaultPort } from "./importer.ts";
+import { type App, TFile, TFolder } from "obsidian";
+import { NoteChangedError, type SourcePort, type VaultPort } from "./importer.ts";
 
 export class ObsidianVault implements VaultPort {
   private readonly app: App;
@@ -30,21 +30,22 @@ export class ObsidianVault implements VaultPort {
     return claims;
   }
 
-  async readIdentity(path: string): Promise<Identity | "none" | "malformed"> {
-    const info = getFrontMatterInfo(await this.app.vault.adapter.read(path));
-    if (!info.exists) return "none";
-    let fm: unknown;
-    try {
-      fm = parseYaml(info.frontmatter);
-    } catch {
-      return "malformed";
-    }
-    if (fm === null || fm === undefined) return "none";
-    if (typeof fm !== "object" || Array.isArray(fm)) return "malformed";
-    const o = fm as Record<string, unknown>;
-    const library = o.zotero_library === undefined ? undefined : String(o.zotero_library);
-    const itemKey = o.zotero_item_key === undefined ? undefined : String(o.zotero_item_key);
-    return library || itemKey ? { library, itemKey } : "none";
+  readText(path: string): Promise<string> {
+    return this.app.vault.adapter.read(path);
+  }
+
+  async replaceText(path: string, expected: string, next: string): Promise<void> {
+    const file = this.app.vault.getFileByPath(path);
+    if (!file) throw new NoteChangedError(path);
+    // process() hands over the current contents and writes the result atomically.
+    await this.app.vault.process(file, (current) => {
+      if (current !== expected) throw new NoteChangedError(path);
+      return next;
+    });
+  }
+
+  resolveLink(linktext: string, fromPath: string): string | null {
+    return this.app.metadataCache.getFirstLinkpathDest(linktext, fromPath)?.path ?? null;
   }
 
   readBinary(path: string): Promise<ArrayBuffer> {

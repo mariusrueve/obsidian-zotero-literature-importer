@@ -19,6 +19,7 @@
     "@types/node": "22.20.7",
     "esbuild": "0.28.2",
     "obsidian": "1.14.4",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "yaml": "2.9.1"
   }
 }

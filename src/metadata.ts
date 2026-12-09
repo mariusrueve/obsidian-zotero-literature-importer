@@ -1,4 +1,5 @@
 // Pure rules: citekey safety, Zotero item → frontmatter fields, note rendering.
+import { renderEntry, type FieldValue } from "./frontmatter.ts";
 import type { ZoteroCreator, ZoteroItem } from "./zotero.ts";
 
 export const PAPER_DIR = "paper";
@@ -28,6 +29,14 @@ const UNSAFE_CHARS = /[\\/:*?"<>|#^[\]]/;
 const MAX_CITEKEY = 200;
 
 /** Returns why a citekey cannot name vault files, or null when it is safe. */
+/** Returns why a note basename cannot name a PDF or be linked, or null when it is safe. */
+export function basenameProblem(name: string): string | null {
+  const bad = name.match(UNSAFE_CHARS);
+  if (bad) return `The note name “${name}” contains “${bad[0]}”, which is unsafe in vault file names or links. Rename the note, then try again.`;
+  if (name.startsWith(".") || name !== name.trim()) return `The note name “${name}” cannot name a PDF. Rename the note, then try again.`;
+  return null;
+}
+
 export function citekeyProblem(citekey: unknown): string | null {
   if (typeof citekey !== "string" || citekey === "") {
     return "The item has no Citation Key. Let Better BibTeX generate or pin one in Zotero, then import again.";
@@ -131,43 +140,38 @@ function doiFromExtra(extra: string | undefined): string | undefined {
   return m?.[1];
 }
 
-/** YAML scalar: JSON strings are valid YAML double-quoted scalars. */
-function scalar(v: string | number): string {
-  return typeof v === "number" ? String(v) : JSON.stringify(v);
-}
-
 export function wikilink(vaultPath: string): string {
   return `[[${vaultPath}]]`;
 }
 
+const BIBLIOGRAPHIC: (keyof PaperFields)[] = ["citekey", "title", "authors", "year", "item_type", "publication", "doi", "url", "abstract"];
+const IDENTITY: (keyof PaperFields)[] = ["zotero_library", "zotero_item_key"];
+
+/** Zotero-derived fields in note order; undefined where Zotero has no value. */
+export function bibliographicEntries(fields: PaperFields): [string, FieldValue | undefined][] {
+  return BIBLIOGRAPHIC.map((k) => [k, fields[k]]);
+}
+
+export function identityEntries(fields: PaperFields): [string, FieldValue][] {
+  return IDENTITY.map((k) => [k, fields[k] as string]);
+}
+
+/** Case-insensitive DOI without resolver or "doi:" prefix. */
+export function normalizeDoi(doi: string): string {
+  return doi
+    .trim()
+    .replace(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/i, "")
+    .toLowerCase();
+}
+
 export function renderNewNote(fields: PaperFields, pdf: PdfLink | null): string {
   const lines = ["---", "type: paper"];
-  const order: (keyof PaperFields)[] = [
-    "citekey",
-    "title",
-    "authors",
-    "year",
-    "item_type",
-    "publication",
-    "doi",
-    "url",
-    "abstract",
-    "zotero_library",
-    "zotero_item_key",
-  ];
-  for (const key of order) {
-    const v = fields[key];
-    if (v === undefined) continue;
-    if (Array.isArray(v)) {
-      lines.push(`${key}:`);
-      for (const x of v) lines.push(`  - ${scalar(x)}`);
-    } else {
-      lines.push(`${key}: ${scalar(v)}`);
-    }
+  for (const [key, value] of [...bibliographicEntries(fields), ...identityEntries(fields)]) {
+    if (value !== undefined) lines.push(...renderEntry(key, value));
   }
   if (pdf) {
-    lines.push(`zotero_attachment_key: ${scalar(pdf.attachmentKey)}`);
-    lines.push(`pdf: ${scalar(wikilink(pdf.vaultPath))}`);
+    lines.push(...renderEntry("zotero_attachment_key", pdf.attachmentKey));
+    lines.push(...renderEntry("pdf", wikilink(pdf.vaultPath)));
   }
   lines.push("relation: []", "---", "");
   return lines.join("\n");

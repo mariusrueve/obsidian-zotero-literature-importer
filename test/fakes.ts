@@ -1,4 +1,6 @@
-import type { Identity, PdfCandidate, Prompts, SourcePort, VaultPort } from "../src/importer.ts";
+import { parse } from "yaml";
+import { readNote } from "../src/frontmatter.ts";
+import { NoteChangedError, type PdfCandidate, type Prompts, type Review, type SourcePort, type VaultPort } from "../src/importer.ts";
 import type { ZoteroItem } from "../src/zotero.ts";
 
 export const enc = (s: string): ArrayBuffer => new TextEncoder().encode(s).buffer as ArrayBuffer;
@@ -9,6 +11,7 @@ export class FakeVault implements VaultPort {
   files = new Map<string, ArrayBuffer | string>();
   folders = new Set<string>();
   failCreateText: Error | null = null;
+  failReplace: Error | null = null;
   failRemove = false;
   log: string[] = [];
 
@@ -42,15 +45,29 @@ export class FakeVault implements VaultPort {
     const out: string[] = [];
     for (const [p, v] of this.files) {
       if (!p.endsWith(".md") || typeof v !== "string") continue;
-      const id = parseIdentity(v);
-      if (typeof id === "object" && id.library === library && id.itemKey === itemKey) out.push(p);
+      const r = readNote(v, parse);
+      if (r.ok && String(r.doc.data.zotero_library) === library && String(r.doc.data.zotero_item_key) === itemKey) out.push(p);
     }
     return out;
   }
 
-  async readIdentity(path: string): Promise<Identity | "none" | "malformed"> {
+  async readText(path: string): Promise<string> {
     const v = this.files.get(path);
-    return typeof v === "string" ? parseIdentity(v) : "none";
+    if (v === undefined) throw new Error(`ENOENT ${path}`);
+    return typeof v === "string" ? v : Buffer.from(v).toString();
+  }
+
+  async replaceText(path: string, expected: string, next: string): Promise<void> {
+    if (this.failReplace) throw this.failReplace;
+    if (this.files.get(path) !== expected) throw new NoteChangedError(path);
+    this.files.set(path, next);
+    this.log.push(`modify ${path}`);
+  }
+
+  resolveLink(linktext: string): string | null {
+    if (this.files.has(linktext)) return linktext;
+    const byName = [...this.files.keys()].filter((p) => p.split("/").pop() === linktext || p.split("/").pop() === `${linktext}.md`);
+    return byName[0] ?? null;
   }
 
   async readBinary(path: string): Promise<ArrayBuffer> {
@@ -89,16 +106,6 @@ export class FakeVault implements VaultPort {
   }
 }
 
-function parseIdentity(text: string): Identity | "none" | "malformed" {
-  const m = text.match(/^---\n([\s\S]*?)\n---/);
-  if (!m) return "none";
-  if (m[1].includes("<<malformed>>")) return "malformed";
-  const get = (k: string) => m[1].match(new RegExp(`^${k}: "?([^"\\n]*)"?$`, "m"))?.[1];
-  const library = get("zotero_library");
-  const itemKey = get("zotero_item_key");
-  return library || itemKey ? { library, itemKey } : "none";
-}
-
 export class FakeSource implements SourcePort {
   files: Record<string, ArrayBuffer>;
   constructor(files: Record<string, ArrayBuffer>) {
@@ -111,8 +118,11 @@ export class FakeSource implements SourcePort {
   }
 }
 
-export function prompts(opts: { choose?: (c: PdfCandidate[]) => PdfCandidate | null; metadataOnly?: boolean } = {}) {
+export function prompts(
+  opts: { choose?: (c: PdfCandidate[]) => PdfCandidate | null; metadataOnly?: boolean; update?: (r: Review) => boolean } = {},
+) {
   const calls: string[] = [];
+  const reviews: Review[] = [];
   const p: Prompts = {
     async choosePdf(c) {
       calls.push(`choose:${c.map((x) => x.attachmentKey).join(",")}`);
@@ -122,8 +132,13 @@ export function prompts(opts: { choose?: (c: PdfCandidate[]) => PdfCandidate | n
       calls.push("metadata-only");
       return opts.metadataOnly ?? false;
     },
+    async confirmUpdate(r) {
+      calls.push(`review:${r.kind}`);
+      reviews.push(r);
+      return opts.update ? opts.update(r) : false;
+    },
   };
-  return { prompts: p, calls };
+  return { prompts: p, calls, reviews };
 }
 
 export function item(overrides: Partial<ZoteroItem["data"]> = {}, key = "ITEMAAAA"): ZoteroItem {

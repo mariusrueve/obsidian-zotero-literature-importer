@@ -1,6 +1,18 @@
-import { type App, Modal, Notice, Plugin, Setting, SuggestModal, TFile } from "obsidian";
+import { type App, Modal, Notice, Plugin, Setting, SuggestModal, TFile, parseYaml } from "obsidian";
 import { basename } from "node:path";
-import { ImportError, Serializer, importPaper, type ImportOutcome, type PdfCandidate, type Prompts } from "./importer.ts";
+import type { FieldChange } from "./frontmatter.ts";
+import {
+  ImportError,
+  Serializer,
+  addPdf,
+  importPaper,
+  type AddPdfOutcome,
+  type ImportDeps,
+  type ImportOutcome,
+  type PdfCandidate,
+  type Prompts,
+  type Review,
+} from "./importer.ts";
 import { ObsidianVault, localSource } from "./obsidian-io.ts";
 import { ZoteroClient, ZoteroError, checkReadablePdf, type ZoteroItem } from "./zotero.ts";
 
@@ -16,6 +28,56 @@ export default class ZoteroLiteratureImporter extends Plugin {
       name: "Import paper",
       callback: () => void this.startImport(),
     });
+    this.addCommand({
+      id: "add-pdf",
+      name: "Add PDF",
+      checkCallback: (checking) => {
+        const file = this.app.workspace.getActiveFile();
+        const key = file && this.app.metadataCache.getFileCache(file)?.frontmatter?.zotero_item_key;
+        if (!file || file.extension !== "md" || !key) return false;
+        if (!checking) void this.serial.run(() => this.addPdfTo(file, String(key)));
+        return true;
+      },
+    });
+  }
+
+  private deps(): ImportDeps {
+    return { vault: new ObsidianVault(this.app), source: localSource, prompts: this.prompts(), parse: parseYaml };
+  }
+
+  private async addPdfTo(file: TFile, itemKey: string): Promise<void> {
+    try {
+      await this.client.ping();
+      const item = await this.client.getItem(itemKey);
+      const candidates = await this.resolveCandidates(item.key);
+      this.reportAddPdf(await addPdf(file.path, item, candidates, this.deps()));
+    } catch (e) {
+      showError(e);
+    }
+  }
+
+  private reportAddPdf(outcome: AddPdfOutcome): void {
+    switch (outcome.kind) {
+      case "added":
+        new Notice(`Added ${outcome.pdfPath}${outcome.reusedPdf ? " (an identical copy was already in place)" : ""}.`);
+        return;
+      case "present":
+        new Notice(`This note already links its PDF at ${outcome.pdfPath}. Nothing was changed.`);
+        return;
+      case "no-pdf": {
+        const why = outcome.unavailable.length
+          ? outcome.unavailable.map((c) => `${c.label}: ${c.problem ?? "unavailable"}`).join("\n")
+          : "The Zotero item has no PDF attachment.";
+        new Notice(`No readable PDF to add. Nothing was changed.\n\n${why}`, 0);
+        return;
+      }
+      case "conflict":
+        showConflict("Add PDF stopped", outcome.message, outcome.paths);
+        return;
+      case "cancelled":
+        new Notice("Add PDF cancelled. Nothing was written.");
+        return;
+    }
   }
 
   private async startImport(): Promise<void> {
@@ -32,11 +94,7 @@ export default class ZoteroLiteratureImporter extends Plugin {
     try {
       const item = await this.client.getItem(selected.key);
       const candidates = await this.resolveCandidates(item.key);
-      const outcome = await importPaper(item, candidates, {
-        vault: new ObsidianVault(this.app),
-        source: localSource,
-        prompts: this.prompts(),
-      });
+      const outcome = await importPaper(item, candidates, this.deps());
       await this.report(outcome, String(item.data.citationKey));
     } catch (e) {
       showError(e);
@@ -65,6 +123,10 @@ export default class ZoteroLiteratureImporter extends Plugin {
     return {
       choosePdf: (readable) => new PdfChoiceModal(this.app, readable).choose(),
       confirmMetadataOnly: (unavailable) => new MetadataOnlyModal(this.app, unavailable).ask(),
+      confirmUpdate: async (review) => {
+        await this.open(review.notePath);
+        return new ReviewModal(this.app, review).ask();
+      },
     };
   }
 
@@ -80,11 +142,15 @@ export default class ZoteroLiteratureImporter extends Plugin {
         new Notice(`${citekey} is already in the vault at ${outcome.notePath}. Nothing was changed.`);
         await this.open(outcome.notePath);
         return;
-      case "conflict": {
-        const paths = outcome.paths?.length ? `\n\n${outcome.paths.join("\n")}` : "";
-        new Notice(`Import stopped: ${outcome.message}${paths}`, 0);
+      case "updated": {
+        const fields = outcome.changes.map((c) => c.key).join(", ");
+        new Notice(outcome.adopted ? `Adopted ${outcome.notePath} as ${citekey}: ${fields}.` : `Updated ${outcome.notePath}: ${fields}.`);
+        await this.open(outcome.notePath);
         return;
       }
+      case "conflict":
+        showConflict("Import stopped", outcome.message, outcome.paths);
+        return;
       case "cancelled":
         new Notice("Import cancelled. Nothing was written.");
         return;
@@ -95,6 +161,11 @@ export default class ZoteroLiteratureImporter extends Plugin {
     const file = this.app.vault.getFileByPath(path);
     if (file instanceof TFile) await this.app.workspace.getLeaf(false).openFile(file);
   }
+}
+
+function showConflict(title: string, message: string, paths?: string[]): void {
+  const list = paths?.length ? `\n\n${paths.join("\n")}` : "";
+  new Notice(`${title}: ${message}${list}`, 0);
 }
 
 function showError(e: unknown): void {
@@ -223,6 +294,79 @@ class MetadataOnlyModal extends Modal {
     new Setting(contentEl)
       .addButton((b) => b.setButtonText("Cancel").onClick(() => this.finish(false)))
       .addButton((b) => b.setButtonText("Import metadata only").setCta().onClick(() => this.finish(true)));
+  }
+
+  private finish(ok: boolean): void {
+    this.answered = true;
+    this.resolve(ok);
+    this.close();
+  }
+
+  onClose(): void {
+    this.contentEl.empty();
+    if (!this.answered) this.resolve(false);
+  }
+}
+
+function describe(value: unknown): string {
+  if (value === undefined) return "(not set)";
+  if (value === null || value === "") return "(empty)";
+  if (Array.isArray(value)) return value.length ? value.map((v) => String(v)).join("\n") : "(empty list)";
+  if (value !== null && typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
+class ReviewModal extends Modal {
+  private readonly review: Review;
+  private resolve: (ok: boolean) => void = () => {};
+  private answered = false;
+
+  constructor(app: App, review: Review) {
+    super(app);
+    this.review = review;
+  }
+
+  ask(): Promise<boolean> {
+    return new Promise((resolve) => {
+      this.resolve = resolve;
+      this.open();
+    });
+  }
+
+  onOpen(): void {
+    const { review, contentEl } = this;
+    const adopt = review.kind === "adopt";
+    this.setTitle(adopt ? "Adopt this note?" : "Update metadata from Zotero?");
+    contentEl.createEl("p", { text: `Note: ${review.notePath}` });
+    const r = review.record;
+    contentEl.createEl("p", { text: `Zotero: @${r.citekey}${r.title ? ` · ${r.title}` : ""} · item ${r.itemKey}` });
+    if (adopt) {
+      contentEl.createEl("p", {
+        text: "This note has no Zotero identity yet. Adopting links it to the item above. No PDF is copied or linked; the body and other properties stay as they are.",
+      });
+    }
+    const table = contentEl.createEl("table");
+    const head = table.createEl("tr");
+    for (const h of ["Property", "Current", "From Zotero"]) head.createEl("th", { text: h });
+    for (const c of review.changes) this.row(table, c);
+    new Setting(contentEl)
+      .addButton((b) => b.setButtonText("Cancel").onClick(() => this.finish(false)))
+      .addButton((b) =>
+        b
+          .setButtonText(adopt ? "Adopt note" : `Apply ${review.changes.length} change${review.changes.length === 1 ? "" : "s"}`)
+          .setCta()
+          .onClick(() => this.finish(true)),
+      );
+  }
+
+  private row(table: HTMLElement, c: FieldChange): void {
+    const tr = table.createEl("tr");
+    tr.createEl("td", { text: c.key });
+    for (const v of ["before" in c ? c.before : undefined, c.after]) {
+      const td = tr.createEl("td", { text: describe(v) });
+      td.style.whiteSpace = "pre-wrap";
+      td.style.verticalAlign = "top";
+    }
   }
 
   private finish(ok: boolean): void {
