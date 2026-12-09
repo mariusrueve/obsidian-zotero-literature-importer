@@ -21,10 +21,8 @@ Pending. The ACCEPTANCE.md walk is done: every check is live-verified or recorde
 
 ## Open / Broken / Unverified
 
-- Missing citekey: unit only; unreachable live while Better BibTeX assigns keys.
-- Unicode-form collision between two distinct paths: unit only; Obsidian on macOS reports NFD names under the NFC path, so it is the same file.
+- Missing citekey and distinct-path Unicode-form collision: unit only, unreachable live (see DECISIONS.md).
 - `pages_failed` extraction has no triggering fixture. CJK cMaps are not bundled. `main.js` is 2.0 MB.
-- Zotero item ITEMKEYB citekey reads `paperThreeExample2021.` (trailing dot after the manual revert); user to fix.
 
 ## Active Constraints & Dead Ends
 

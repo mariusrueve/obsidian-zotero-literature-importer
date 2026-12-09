@@ -41,3 +41,6 @@
 
 - **No text on any page writes nothing; some blank pages write a partial file.** Blank pages get a placeholder under their marker and are listed in `pages_without_text`.
   A file of empty markers would look like a result for a scanned PDF, while a mixed PDF stays searchable without claiming completeness.
+
+- **Accept unit coverage for the missing-citekey and Unicode-form-collision checks.** Better BibTeX always assigns a key, and Obsidian on macOS reports an NFD-named file under its NFC path, so neither case can happen live on the target setup.
+  Live runs showed an NFD-named file is handled as the target itself (a note is offered for adoption, an unrelated PDF is a conflict), so the safety goal holds without the distinct-path case.
