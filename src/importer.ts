@@ -201,9 +201,24 @@ async function planReview(mode: "refresh" | "adopt", notePath: string, fields: P
     return conflict(`“${notePath}” no longer claims Zotero item ${fields.zotero_item_key}. Nothing was changed; import again.`, [notePath]);
   }
   if (mode === "adopt" && !mine) {
-    if (present(data.zotero_library) || present(data.zotero_item_key)) {
+    const hasLibrary = present(data.zotero_library);
+    const hasKey = present(data.zotero_item_key);
+    if (hasLibrary !== hasKey) {
+      const has = hasLibrary ? `zotero_library: ${String(data.zotero_library)}` : `zotero_item_key: ${String(data.zotero_item_key)}`;
+      const missing = hasLibrary ? "zotero_item_key" : "zotero_library";
+      const hint =
+        String(data.zotero_item_key) === fields.zotero_item_key
+          ? `If it is this paper, add zotero_library: "${fields.zotero_library}"`
+          : `Add ${missing} if the note belongs to another item`;
+      const drop = hasLibrary ? "zotero_library" : "zotero_item_key";
       return conflict(
-        `“${notePath}” belongs to a different Zotero item (${String(data.zotero_library ?? "?")} ${String(data.zotero_item_key ?? "?")}). Resolve the duplicate citation key in Zotero, then import again.`,
+        `“${notePath}” has an incomplete Zotero identity (${has}, no ${missing}). ${hint}, or remove ${drop} to adopt the note. Then import again.`,
+        [notePath],
+      );
+    }
+    if (hasLibrary) {
+      return conflict(
+        `“${notePath}” belongs to a different Zotero item (${String(data.zotero_library)} ${String(data.zotero_item_key)}). Resolve the duplicate citation key in Zotero, then import again.`,
         [notePath],
       );
     }

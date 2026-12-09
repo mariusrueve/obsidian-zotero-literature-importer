@@ -107,6 +107,26 @@ test("existing note: duplicate claims, other identity, or unparseable YAML stop 
   }
 });
 
+test("a partial identity at the target names what is missing and how to recover", async () => {
+  const cases: [string, RegExp][] = [
+    ['zotero_item_key: "ITEMAAAA"', /incomplete Zotero identity \(zotero_item_key: ITEMAAAA, no zotero_library\)\. If it is this paper, add zotero_library: "user", or remove zotero_item_key/],
+    ['zotero_item_key: "OTHERKEY"', /incomplete Zotero identity \(zotero_item_key: OTHERKEY, no zotero_library\)\. Add zotero_library if the note belongs to another item, or remove zotero_item_key/],
+    ['zotero_library: "user"', /incomplete Zotero identity \(zotero_library: user, no zotero_item_key\)\. Add zotero_item_key if .*, or remove zotero_library/],
+    ['zotero_library: "user"\nzotero_item_key: "OTHERKEY"', /belongs to a different Zotero item \(user OTHERKEY\)/],
+  ];
+  for (const [identity, expected] of cases) {
+    const vault = new FakeVault({ [NOTE]: `---\ntype: paper\n${identity}\n---\nbody` });
+    const before = vault.snapshot();
+    const { prompts: p, calls } = prompts({ update: () => true });
+    const out = await importPaper(item(), [A], { vault, source: source(), parse, prompts: p });
+    assert.equal(out.kind, "conflict", identity);
+    assert.match(out.kind === "conflict" ? out.message : "", expected);
+    assert.doesNotMatch(out.kind === "conflict" ? out.message : "", /\?/, "no placeholder for a missing property");
+    assert.deepEqual(calls, []);
+    assert.equal(vault.snapshot(), before);
+  }
+});
+
 test("note write failure after copy rolls back only this attempt's files", async () => {
   const vault = new FakeVault({ "Welcome.md": "hi" });
   const before = vault.snapshot();
