@@ -44,3 +44,9 @@
 
 - **Accept unit coverage for the missing-citekey and Unicode-form-collision checks.** Better BibTeX always assigns a key, and Obsidian on macOS reports an NFD-named file under its NFC path, so neither case can happen live on the target setup.
   Live runs showed an NFD-named file is handled as the target itself (a note is offered for adoption, an unrelated PDF is a conflict), so the safety goal holds without the distinct-path case.
+
+- **Release through the Community Plugins directory, MIT-licensed.** Submit via the community.obsidian.md account portal, as for the sibling RDKit Structures plugin.
+  Other users can install and update without BRAT; MIT allows bundling Apache-2.0 PDF.js with its notice.
+
+- **Make folders configurable; keep note and frontmatter layouts fixed.** Defaults equal the original `paper/` layout, and settings apply only to new files.
+  Identity matching scans the whole vault and links resolve by path, so moving the defaults never orphans existing notes, while fixed frontmatter keeps refresh and adoption rules unchanged.

@@ -4,7 +4,7 @@
 
 ## Current Objective
 
-Pending. Acceptance and fixture cleanup are done. Agree the next objective.
+Release v1.0.0 to the Community Plugins directory (SPEC Release, ACCEPTANCE Release). Plan: rescope docs → configurable folders → Obsidian lint → minify, LICENSE, notices → 3-OS CI → user README → release pipeline and history privacy check → tag, fresh-vault check, portal submission. Reuse the setup of `mariusrueve/obsidian-rdkit-structures`.
 
 ## Verified Working
 
@@ -37,8 +37,9 @@ Pending. Acceptance and fixture cleanup are done. Agree the next objective.
 
 ## Immediate Next Step
 
-1. Agree the next objective. Candidate: run Add PDF on `paper/paperOneExample2025.md` to take its stored PDF, or the cMaps item below.
+1. Configurable folders: replace `PAPER_DIR`/`PDF_DIR` (`src/metadata.ts:5`) and `FULLTEXT_DIR` (`src/extract.ts:8`) with a `Layout` from a new `src/settings.ts`.
 
 ## Parking Lot
 
-- Bundle cMaps if CJK papers matter.
+- Bundle cMaps if CJK papers matter (v1 documents it as a limitation).
+- Windows and Linux live smoke need a machine or VM from the user.

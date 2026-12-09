@@ -2,7 +2,7 @@
 
 ## Scope
 
-Build a one-way, local, desktop Obsidian plugin. Verify on macOS and Zotero 10.0.10 with Better BibTeX populating the native Zotero Citation Key field. Search My Library by title, author, or citekey, then import one selected parent item. Support both stored and linked local PDF attachments from the first end-to-end milestone. Keep the v1 layouts fixed. Group libraries, bulk import, a Zotero-side command, templates, annotations, synchronization, OCR, cloud processing, and public release are outside this milestone.
+Build a one-way, local, desktop Obsidian plugin and release it in the Obsidian Community Plugins directory. Support Obsidian Desktop on macOS, Windows, and Linux with Zotero 10.0.10 and Better BibTeX populating the native Zotero Citation Key field. Search My Library by title, author, or citekey, then import one selected parent item. Support both stored and linked local PDF attachments. Note, PDF, and full-text folders are configurable; the note and frontmatter layouts stay fixed. Group libraries, bulk import, a Zotero-side command, templates, annotations, synchronization, OCR, CJK text extraction, and cloud processing are outside v1.
 
 ## Zotero access
 
@@ -14,9 +14,11 @@ Build a one-way, local, desktop Obsidian plugin. Verify on macOS and Zotero 10.0
 
 | File | Ownership |
 | --- | --- |
-| `paper/<citekey>.md` | User note with Zotero metadata |
-| `paper/attachments/pdf/<citekey>.pdf` | Byte-for-byte copy of the selected attachment |
-| `paper/attachments/md/<citekey>.fulltext.md` | Generated PDF.js extraction |
+| `<note folder>/<citekey>.md` | User note with Zotero metadata |
+| `<PDF folder>/<citekey>.pdf` | Byte-for-byte copy of the selected attachment |
+| `<full-text folder>/<citekey>.fulltext.md` | Generated PDF.js extraction |
+
+The folders default to `paper`, `paper/attachments/pdf`, and `paper/attachments/md`. Settings accept vault-relative folders only (no `..`, no absolute paths; the vault root is allowed for notes) and the Zotero local API port (default 23119). A changed setting applies to files created afterwards: existing notes are found by identity, and existing PDF and full-text files by the note's links.
 
 On create, write `type: paper`, the bibliographic fields below, Zotero identity, an empty user-owned `relation` list, and a `pdf` link if the copy exists. Use ordinary Obsidian YAML and vault-relative quoted wikilinks. Example relations include `"[[WP1]]"` and `"[[WP2]]"` in the same list. Keep the initial note body minimal.
 
@@ -45,6 +47,10 @@ Provide an explicit **Extract PDF text** command on a literature note with a vau
 2. Build the new-note and PDF path end to end. Separate the Zotero client, the import and metadata rules, and Obsidian I/O so the behavior can be checked with synthetic fixtures.
 3. Add identity-based refresh, explicit legacy adoption, and Add PDF with cancellation and retry checks.
 4. Add PDF.js text extraction and finish the scratch-vault checks. Replace the development smoke command once a real command exercises plugin loading.
+
+## Release
+
+Ship `main.js` and `manifest.json` from a GitHub release built by CI from a version tag, with `versions.json` mapping each version to its minimum Obsidian version. Pass Obsidian's review rules (`eslint-plugin-obsidianmd`) and CI on macOS, Windows, and Linux. The README discloses that the plugin talks only to Zotero on `127.0.0.1`, reads Zotero attachment files outside the vault, and sends no telemetry. MIT license; bundled third-party code is listed in `THIRD_PARTY_NOTICES.md`.
 
 ## References
 
