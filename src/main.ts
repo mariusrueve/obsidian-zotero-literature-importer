@@ -16,15 +16,21 @@ import {
 } from "./importer.ts";
 import { ObsidianVault, localSource } from "./obsidian-io.ts";
 import { bundledReader, disposePdfWorker } from "./pdfjs.ts";
-import { ZoteroClient, ZoteroError, checkReadablePdf, type ZoteroItem } from "./zotero.ts";
+import { settingsFrom, type Settings } from "./settings.ts";
+import { SettingsTab } from "./settings-tab.ts";
+import { ZoteroClient, ZoteroError, checkReadablePdf, loopbackTransport, type ZoteroItem } from "./zotero.ts";
 
 const FATAL_KINDS = new Set(["disabled", "offline", "timeout"]);
 
 export default class ZoteroLiteratureImporter extends Plugin {
-  private readonly client = new ZoteroClient();
+  settings: Settings = settingsFrom(null);
+  private client = new ZoteroClient();
   private readonly serial = new Serializer();
 
-  onload(): void {
+  async onload(): Promise<void> {
+    this.settings = settingsFrom(await this.loadData());
+    this.client = this.newClient();
+    this.addSettingTab(new SettingsTab(this.app, this));
     this.addCommand({
       id: "import-paper",
       name: "Import paper",
@@ -58,12 +64,27 @@ export default class ZoteroLiteratureImporter extends Plugin {
     disposePdfWorker();
   }
 
+  async saveSettings(): Promise<void> {
+    await this.saveData(this.settings);
+    this.client = this.newClient();
+  }
+
+  private newClient(): ZoteroClient {
+    return new ZoteroClient(loopbackTransport({ port: this.settings.port }));
+  }
+
+  private layout() {
+    const { notes, pdfs, fulltext } = this.settings;
+    return { notes, pdfs, fulltext };
+  }
+
   private async extractFrom(file: TFile): Promise<void> {
     try {
       const outcome = await extractPdfText(file.path, {
         vault: new ObsidianVault(this.app),
         reader: bundledReader(),
         parse: parseYaml,
+        layout: this.layout(),
         confirmReplace: (request) => new ReplaceModal(this.app, request).ask(),
       });
       reportExtract(outcome);
@@ -73,7 +94,7 @@ export default class ZoteroLiteratureImporter extends Plugin {
   }
 
   private deps(): ImportDeps {
-    return { vault: new ObsidianVault(this.app), source: localSource, prompts: this.prompts(), parse: parseYaml };
+    return { vault: new ObsidianVault(this.app), source: localSource, prompts: this.prompts(), parse: parseYaml, layout: this.layout() };
   }
 
   private async addPdfTo(file: TFile, itemKey: string): Promise<void> {

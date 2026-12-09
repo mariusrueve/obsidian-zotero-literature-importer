@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parse } from "yaml";
+import { DEFAULT_LAYOUT } from "../src/settings.ts";
 import { ImportError, addPdf, importPaper, type PdfCandidate } from "../src/importer.ts";
 import { FakeSource, FakeVault, item, pdfBytes, prompts } from "./fakes.ts";
 
@@ -10,7 +11,7 @@ const PDF = "paper/attachments/pdf/doeSynthetic2021.pdf";
 const A: PdfCandidate = { attachmentKey: "ATTA", label: "a.pdf", sourcePath: "/src/a.pdf" };
 const B: PdfCandidate = { attachmentKey: "ATTB", label: "b.pdf", sourcePath: "/src/b.pdf" };
 const source = () => new FakeSource({ "/src/a.pdf": pdfBytes("A"), "/src/b.pdf": pdfBytes("B") });
-const deps = (vault: FakeVault, p = prompts().prompts) => ({ vault, source: source(), parse, prompts: p });
+const deps = (vault: FakeVault, p = prompts().prompts) => ({ vault, source: source(), parse, layout: DEFAULT_LAYOUT, prompts: p });
 const bytesOf = (v: unknown) => Buffer.from(v as ArrayBuffer).toString();
 
 /** Lines of `after` that are not in `before`, and vice versa. */

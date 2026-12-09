@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ImportError, Serializer, foldCollision, importPaper, type PdfCandidate } from "../src/importer.ts";
 import { parse } from "yaml";
+import { DEFAULT_LAYOUT } from "../src/settings.ts";
 import { FakeSource, FakeVault, item, pdfBytes, prompts } from "./fakes.ts";
 
 const NOTE = "paper/doeSynthetic2021.md";
@@ -14,7 +15,7 @@ const bytesOf = (v: unknown) => Buffer.from(v as ArrayBuffer).toString();
 test("single readable PDF: copies byte-for-byte, links it, writes identity", async () => {
   const vault = new FakeVault({ "Welcome.md": "hi" });
   const { prompts: p, calls } = prompts();
-  const out = await importPaper(item(), [A], { vault, source: source(), parse, prompts: p });
+  const out = await importPaper(item(), [A], { vault, source: source(), parse, layout: DEFAULT_LAYOUT, prompts: p });
   assert.deepEqual(out, { kind: "created", notePath: NOTE, pdfPath: PDF, reusedPdf: false });
   assert.deepEqual(calls, []);
   assert.equal(bytesOf(vault.files.get(PDF)), bytesOf(pdfBytes("A")));
@@ -28,7 +29,7 @@ test("single readable PDF: copies byte-for-byte, links it, writes identity", asy
 test("multiple PDFs prompt and copy only the chosen one", async () => {
   const vault = new FakeVault();
   const { prompts: p, calls } = prompts({ choose: (c) => c[1] });
-  const out = await importPaper(item(), [A, B], { vault, source: source(), parse, prompts: p });
+  const out = await importPaper(item(), [A, B], { vault, source: source(), parse, layout: DEFAULT_LAYOUT, prompts: p });
   assert.equal(out.kind, "created");
   assert.deepEqual(calls, ["choose:ATTA,ATTB"]);
   assert.equal(bytesOf(vault.files.get(PDF)), bytesOf(pdfBytes("B")));
@@ -38,7 +39,7 @@ test("multiple PDFs prompt and copy only the chosen one", async () => {
 test("cancelling the PDF choice leaves the vault untouched", async () => {
   const vault = new FakeVault({ "Welcome.md": "hi" });
   const before = vault.snapshot();
-  const out = await importPaper(item(), [A, B], { vault, source: source(), parse, prompts: prompts().prompts });
+  const out = await importPaper(item(), [A, B], { vault, source: source(), parse, layout: DEFAULT_LAYOUT, prompts: prompts().prompts });
   assert.deepEqual(out, { kind: "cancelled" });
   assert.equal(vault.snapshot(), before);
 });
@@ -47,11 +48,11 @@ test("no readable PDF: decline leaves vault untouched; accept writes note withou
   const broken: PdfCandidate = { attachmentKey: "ATTX", label: "gone.pdf", problem: "missing" };
   const vault = new FakeVault();
   const before = vault.snapshot();
-  assert.deepEqual(await importPaper(item(), [broken], { vault, source: source(), parse, prompts: prompts().prompts }), { kind: "cancelled" });
+  assert.deepEqual(await importPaper(item(), [broken], { vault, source: source(), parse, layout: DEFAULT_LAYOUT, prompts: prompts().prompts }), { kind: "cancelled" });
   assert.equal(vault.snapshot(), before);
 
   const { prompts: p, calls } = prompts({ metadataOnly: true });
-  const out = await importPaper(item(), [broken], { vault, source: source(), parse, prompts: p });
+  const out = await importPaper(item(), [broken], { vault, source: source(), parse, layout: DEFAULT_LAYOUT, prompts: p });
   assert.deepEqual(out, { kind: "created", notePath: NOTE, pdfPath: null, reusedPdf: false });
   assert.deepEqual(calls, ["metadata-only"]);
   assert.doesNotMatch(vault.files.get(NOTE) as string, /pdf:/);
@@ -61,7 +62,7 @@ test("no readable PDF: decline leaves vault untouched; accept writes note withou
 test("missing or unsafe citekey is a conflict with no writes", async () => {
   for (const citationKey of [undefined, "doe:2021"]) {
     const vault = new FakeVault();
-    const out = await importPaper(item({ citationKey }), [A], { vault, source: source(), parse, prompts: prompts().prompts });
+    const out = await importPaper(item({ citationKey }), [A], { vault, source: source(), parse, layout: DEFAULT_LAYOUT, prompts: prompts().prompts });
     assert.equal(out.kind, "conflict");
     assert.equal(vault.log.length, 0);
   }
@@ -71,7 +72,7 @@ test("case and Unicode-normalization collisions are conflicts", async () => {
   for (const existing of ["paper/DoeSynthetic2021.md", "Paper/other.md", "paper/attachments/PDF/x.pdf"]) {
     const vault = new FakeVault({ [existing]: "x" });
     const before = vault.snapshot();
-    const out = await importPaper(item(), [A], { vault, source: source(), parse, prompts: prompts().prompts });
+    const out = await importPaper(item(), [A], { vault, source: source(), parse, layout: DEFAULT_LAYOUT, prompts: prompts().prompts });
     assert.equal(out.kind, "conflict", existing);
     assert.equal(vault.snapshot(), before);
   }
@@ -84,7 +85,7 @@ test("case and Unicode-normalization collisions are conflicts", async () => {
 test("unrelated file at the PDF target is a conflict and survives", async () => {
   const vault = new FakeVault({ [PDF]: pdfBytes("unrelated") });
   const before = vault.snapshot();
-  const out = await importPaper(item(), [A], { vault, source: source(), parse, prompts: prompts().prompts });
+  const out = await importPaper(item(), [A], { vault, source: source(), parse, layout: DEFAULT_LAYOUT, prompts: prompts().prompts });
   assert.equal(out.kind, "conflict");
   assert.equal(vault.snapshot(), before);
 });
@@ -92,7 +93,7 @@ test("unrelated file at the PDF target is a conflict and survives", async () => 
 test("existing note: duplicate claims, other identity, or unparseable YAML stop with no writes", async () => {
   const mine = '---\nzotero_library: "user"\nzotero_item_key: "ITEMAAAA"\n---\nbody';
   const dup = new FakeVault({ "a.md": mine, "b.md": mine });
-  const out = await importPaper(item(), [A], { vault: dup, source: source(), parse, prompts: prompts().prompts });
+  const out = await importPaper(item(), [A], { vault: dup, source: source(), parse, layout: DEFAULT_LAYOUT, prompts: prompts().prompts });
   assert.equal(out.kind, "conflict");
   assert.deepEqual(out.kind === "conflict" && out.paths, ["a.md", "b.md"]);
 
@@ -100,7 +101,7 @@ test("existing note: duplicate claims, other identity, or unparseable YAML stop 
     const vault = new FakeVault({ [NOTE]: text });
     const before = vault.snapshot();
     const { prompts: p, calls } = prompts({ update: () => true });
-    const res = await importPaper(item(), [A], { vault, source: source(), parse, prompts: p });
+    const res = await importPaper(item(), [A], { vault, source: source(), parse, layout: DEFAULT_LAYOUT, prompts: p });
     assert.equal(res.kind, "conflict", text);
     assert.deepEqual(calls, []);
     assert.equal(vault.snapshot(), before);
@@ -118,7 +119,7 @@ test("a partial identity at the target names what is missing and how to recover"
     const vault = new FakeVault({ [NOTE]: `---\ntype: paper\n${identity}\n---\nbody` });
     const before = vault.snapshot();
     const { prompts: p, calls } = prompts({ update: () => true });
-    const out = await importPaper(item(), [A], { vault, source: source(), parse, prompts: p });
+    const out = await importPaper(item(), [A], { vault, source: source(), parse, layout: DEFAULT_LAYOUT, prompts: p });
     assert.equal(out.kind, "conflict", identity);
     assert.match(out.kind === "conflict" ? out.message : "", expected);
     assert.doesNotMatch(out.kind === "conflict" ? out.message : "", /\?/, "no placeholder for a missing property");
@@ -131,13 +132,13 @@ test("note write failure after copy rolls back only this attempt's files", async
   const vault = new FakeVault({ "Welcome.md": "hi" });
   const before = vault.snapshot();
   vault.failCreateText = new Error("disk full");
-  await assert.rejects(importPaper(item(), [A], { vault, source: source(), parse, prompts: prompts().prompts }), (e) => {
+  await assert.rejects(importPaper(item(), [A], { vault, source: source(), parse, layout: DEFAULT_LAYOUT, prompts: prompts().prompts }), (e) => {
     return e instanceof ImportError && /disk full/.test(e.message) && /removed/.test(e.message);
   });
   assert.equal(vault.snapshot(), before);
 
   vault.failCreateText = null;
-  const out = await importPaper(item(), [A], { vault, source: source(), parse, prompts: prompts().prompts });
+  const out = await importPaper(item(), [A], { vault, source: source(), parse, layout: DEFAULT_LAYOUT, prompts: prompts().prompts });
   assert.equal(out.kind, "created");
 });
 
@@ -145,25 +146,25 @@ test("retry after a failed rollback reuses the identical PDF and completes the p
   const vault = new FakeVault();
   vault.failCreateText = new Error("crash");
   vault.failRemove = true;
-  await assert.rejects(importPaper(item(), [A], { vault, source: source(), parse, prompts: prompts().prompts }), /Could not remove/);
+  await assert.rejects(importPaper(item(), [A], { vault, source: source(), parse, layout: DEFAULT_LAYOUT, prompts: prompts().prompts }), /Could not remove/);
   assert.ok(vault.files.has(PDF));
   assert.ok(!vault.files.has(NOTE));
 
   vault.failCreateText = null;
   vault.failRemove = false;
-  const out = await importPaper(item(), [A], { vault, source: source(), parse, prompts: prompts().prompts });
+  const out = await importPaper(item(), [A], { vault, source: source(), parse, layout: DEFAULT_LAYOUT, prompts: prompts().prompts });
   assert.deepEqual(out, { kind: "created", notePath: NOTE, pdfPath: PDF, reusedPdf: true });
 
   // A different chosen PDF must not adopt the leftover.
   const v2 = new FakeVault({ [PDF]: pdfBytes("A") });
-  const res = await importPaper(item(), [B], { vault: v2, source: source(), parse, prompts: prompts().prompts });
+  const res = await importPaper(item(), [B], { vault: v2, source: source(), parse, layout: DEFAULT_LAYOUT, prompts: prompts().prompts });
   assert.equal(res.kind, "conflict");
 });
 
 test("overlapping attempts serialize into one note/PDF pair", async () => {
   const vault = new FakeVault();
   const serial = new Serializer();
-  const run = () => serial.run(() => importPaper(item(), [A], { vault, source: source(), parse, prompts: prompts().prompts }));
+  const run = () => serial.run(() => importPaper(item(), [A], { vault, source: source(), parse, layout: DEFAULT_LAYOUT, prompts: prompts().prompts }));
   const [a, b] = await Promise.all([run(), run()]);
   assert.equal(a.kind, "created");
   assert.deepEqual(b, { kind: "existing", notePath: NOTE });
@@ -178,7 +179,7 @@ test("the vault is re-checked after the prompt", async () => {
       return c[0];
     },
   });
-  const out = await importPaper(item(), [A, B], { vault, source: source(), parse, prompts: p });
+  const out = await importPaper(item(), [A, B], { vault, source: source(), parse, layout: DEFAULT_LAYOUT, prompts: p });
   assert.equal(out.kind, "conflict");
   assert.equal(vault.files.get(NOTE), "appeared meanwhile");
   assert.ok(!vault.files.has(PDF));
@@ -187,15 +188,15 @@ test("the vault is re-checked after the prompt", async () => {
 test("My Library imports without a signed-in account id; group items are refused", async () => {
   const vault = new FakeVault();
   const signedOut = { ...item(), library: { type: "user", id: 0 } };
-  const out = await importPaper(signedOut, [A], { vault, source: source(), parse, prompts: prompts().prompts });
+  const out = await importPaper(signedOut, [A], { vault, source: source(), parse, layout: DEFAULT_LAYOUT, prompts: prompts().prompts });
   assert.equal(out.kind, "created");
   assert.match(vault.files.get(NOTE) as string, /zotero_library: "user"/);
 
   const signedIn = { ...item(), library: { type: "user", id: 4242 } };
-  assert.deepEqual(await importPaper(signedIn, [A], { vault, source: source(), parse, prompts: prompts().prompts }), { kind: "existing", notePath: NOTE });
+  assert.deepEqual(await importPaper(signedIn, [A], { vault, source: source(), parse, layout: DEFAULT_LAYOUT, prompts: prompts().prompts }), { kind: "existing", notePath: NOTE });
 
   const group = new FakeVault();
-  const res = await importPaper({ ...item(), library: { type: "group", id: 5 } }, [A], { vault: group, source: source(), parse, prompts: prompts().prompts });
+  const res = await importPaper({ ...item(), library: { type: "group", id: 5 } }, [A], { vault: group, source: source(), parse, layout: DEFAULT_LAYOUT, prompts: prompts().prompts });
   assert.equal(res.kind, "conflict");
   assert.equal(group.log.length, 0);
 });

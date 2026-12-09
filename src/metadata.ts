@@ -1,9 +1,7 @@
 // Pure rules: citekey safety, Zotero item → frontmatter fields, note rendering.
 import { renderEntry, type FieldValue } from "./frontmatter.ts";
+import { UNSAFE_CHARS, inFolder, type Layout } from "./settings.ts";
 import type { ZoteroCreator, ZoteroItem } from "./zotero.ts";
-
-export const PAPER_DIR = "paper";
-export const PDF_DIR = "paper/attachments/pdf";
 
 export interface PaperFields {
   citekey: string;
@@ -24,8 +22,6 @@ export interface PdfLink {
   attachmentKey: string;
 }
 
-// Characters Obsidian rejects in file names or that break wikilinks.
-export const UNSAFE_CHARS = /[\\/:*?"<>|#^[\]]/;
 const MAX_CITEKEY = 200;
 
 /** Returns why a citekey cannot name vault files, or null when it is safe. */
@@ -60,12 +56,12 @@ export function libraryIdentity(item: ZoteroItem): string | null {
   return item.library.type === "user" ? "user" : null;
 }
 
-export function notePath(citekey: string): string {
-  return `${PAPER_DIR}/${citekey}.md`;
+export function notePath(citekey: string, layout: Layout): string {
+  return inFolder(layout.notes, `${citekey}.md`);
 }
 
-export function pdfPath(citekey: string): string {
-  return `${PDF_DIR}/${citekey}.pdf`;
+export function pdfPath(citekey: string, layout: Layout): string {
+  return inFolder(layout.pdfs, `${citekey}.pdf`);
 }
 
 const PUBLICATION_FIELDS = [

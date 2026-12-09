@@ -1,9 +1,8 @@
 // Import, refresh, adoption, and Add PDF transactions. Obsidian and Zotero I/O are injected as ports.
 import { createHash } from "node:crypto";
 import { diffFields, patchNote, readNote, type FieldChange, type FieldValue, type NoteDoc, type YamlParse } from "./frontmatter.ts";
+import { folderChain, inFolder, type Layout } from "./settings.ts";
 import {
-  PAPER_DIR,
-  PDF_DIR,
   basenameProblem,
   bibliographicEntries,
   citekeyProblem,
@@ -105,6 +104,7 @@ export interface ImportDeps {
   source: SourcePort;
   prompts: Prompts;
   parse: YamlParse;
+  layout: Layout;
 }
 
 interface Plan {
@@ -167,8 +167,8 @@ export async function preflight(item: ZoteroItem, deps: ImportDeps): Promise<Pla
   }
   if (claims.length === 1) return planReview("refresh", claims[0], fields, deps);
 
-  const notePath = noteTarget(fields.citekey);
-  const pdfPath = pdfTarget(fields.citekey);
+  const notePath = noteTarget(fields.citekey, deps.layout);
+  const pdfPath = pdfTarget(fields.citekey, deps.layout);
   const paths = vault.listPaths();
 
   for (const target of [notePath, pdfPath]) {
@@ -331,8 +331,8 @@ async function ensureFolders(vault: VaultPort, folders: string[], txn: Txn): Pro
   }
 }
 
-async function writePdf(vault: VaultPort, staged: Staged, pdfPath: string, txn: Txn): Promise<void> {
-  await ensureFolders(vault, [PAPER_DIR, "paper/attachments", PDF_DIR], txn);
+async function writePdf(vault: VaultPort, staged: Staged, pdfPath: string, folders: string[], txn: Txn): Promise<void> {
+  await ensureFolders(vault, folders, txn);
   if (staged.reuse) return;
   await vault.createBinary(pdfPath, staged.bytes);
   txn.pdf = { path: pdfPath, hash: staged.hash };
@@ -348,10 +348,10 @@ async function execute(plan: Plan, chosen: PdfCandidate | null, deps: ImportDeps
   try {
     let link: PdfLink | null = null;
     if (staged) {
-      await writePdf(vault, staged, plan.pdfPath, txn);
+      await writePdf(vault, staged, plan.pdfPath, folderChain(deps.layout.notes, deps.layout.pdfs), txn);
       link = { vaultPath: plan.pdfPath, attachmentKey: staged.chosen.attachmentKey };
     } else {
-      await ensureFolders(vault, [PAPER_DIR], txn);
+      await ensureFolders(vault, folderChain(deps.layout.notes), txn);
     }
     await vault.createText(plan.notePath, renderNewNote(plan.fields, link));
     return { kind: "created", notePath: plan.notePath, pdfPath: link ? plan.pdfPath : null, reusedPdf: !!staged?.reuse };
@@ -399,7 +399,7 @@ export async function addPdf(notePath: string, item: ZoteroItem, candidates: Pdf
   const { vault } = deps;
   const txn: Txn = { folders: [], pdf: null };
   try {
-    await writePdf(vault, staged, plan.pdfPath, txn);
+    await writePdf(vault, staged, plan.pdfPath, folderChain(deps.layout.pdfs), txn);
     await vault.replaceText(notePath, plan.text, patched.text);
     return { kind: "added", notePath, pdfPath: plan.pdfPath, reusedPdf: staged.reuse };
   } catch (e) {
@@ -424,7 +424,7 @@ async function planAddPdf(notePath: string, item: ZoteroItem, deps: ImportDeps):
   const base = (notePath.split("/").pop() ?? "").replace(/\.md$/i, "");
   const problem = basenameProblem(base);
   if (problem) return conflict(problem, [notePath]);
-  const pdfPath = `${PDF_DIR}/${base}.pdf`;
+  const pdfPath = inFolder(deps.layout.pdfs, `${base}.pdf`);
   const paths = vault.listPaths();
   const clash = foldCollision(pdfPath, paths);
   if (clash) {
@@ -438,7 +438,8 @@ async function planAddPdf(notePath: string, item: ZoteroItem, deps: ImportDeps):
     if (typeof data.pdf !== "string") return conflict(`The pdf property of “${notePath}” is not a link. Nothing was changed.`, [notePath]);
     const linktext = linkTarget(data.pdf);
     const resolved = vault.resolveLink(linktext, notePath);
-    if (resolved === pdfPath) return { kind: "present", notePath, pdfPath };
+    // A linked PDF named after the note counts as present, wherever an earlier folder setting put it.
+    if (resolved === pdfPath || resolved?.split("/").pop() === `${base}.pdf`) return { kind: "present", notePath, pdfPath: resolved };
     if (resolved !== null || linktext !== pdfPath) {
       return conflict(`The pdf property of “${notePath}” points to “${resolved ?? linktext}”, not “${pdfPath}”. Nothing was changed.`, [notePath]);
     }

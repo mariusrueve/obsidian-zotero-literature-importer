@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { parse } from "yaml";
+import { DEFAULT_LAYOUT } from "../src/settings.ts";
 import { ExtractError, extractPdfText, pageMarker, runsToText, type ExtractDeps, type ReplaceRequest } from "../src/extract.ts";
 import { readNote } from "../src/frontmatter.ts";
 import { pdfjsReader } from "../src/pdf-reader.ts";
@@ -28,6 +29,7 @@ function setup(pdf: ArrayBuffer = MULTI, note = NOTE_TEXT, extra: Record<string,
     vault,
     reader,
     parse,
+    layout: DEFAULT_LAYOUT,
     confirmReplace: async (r) => {
       asked.push(r);
       return answer;
@@ -219,6 +221,6 @@ test("a failed note write after output leaves a derivative that a retry reuses a
 test("output is named after the resolved PDF basename, not the note", async () => {
   const moved = "elsewhere/Renamed note.md";
   const vault = new FakeVault({ [moved]: NOTE_TEXT, [PDF]: MULTI });
-  const out = await extractPdfText(moved, { vault, reader, parse, confirmReplace: async () => false });
+  const out = await extractPdfText(moved, { vault, reader, parse, layout: DEFAULT_LAYOUT, confirmReplace: async () => false });
   assert.ok(out.kind === "extracted" && out.outPath === OUT);
 });

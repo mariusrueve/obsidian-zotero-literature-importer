@@ -3,9 +3,9 @@
 import { createHash } from "node:crypto";
 import { diffFields, patchNote, readNote, renderEntry, type YamlParse } from "./frontmatter.ts";
 import { NoteChangedError, foldCollision, linkTarget, sha256, type VaultPort } from "./importer.ts";
-import { UNSAFE_CHARS, wikilink } from "./metadata.ts";
+import { UNSAFE_CHARS, folderChain, inFolder, type Layout } from "./settings.ts";
+import { wikilink } from "./metadata.ts";
 
-export const FULLTEXT_DIR = "paper/attachments/md";
 export const GENERATOR = "zotero-literature-importer";
 
 export interface TextRun {
@@ -52,6 +52,7 @@ export interface ExtractDeps {
   vault: VaultPort;
   reader: PdfTextReader;
   parse: YamlParse;
+  layout: Layout;
   /** Asked before a changed derivative is replaced. False cancels. */
   confirmReplace(request: ReplaceRequest): Promise<boolean>;
 }
@@ -189,7 +190,13 @@ async function planExtract(notePath: string, deps: ExtractDeps): Promise<Plan | 
   if (bad || base.startsWith(".") || base !== base.trim() || base === "") {
     return conflict(`The PDF name “${base}” cannot name the text file${bad ? ` (it contains “${bad[0]}”)` : ""}. Rename the PDF, then try again.`, [pdfPath]);
   }
-  const outPath = `${FULLTEXT_DIR}/${base}.fulltext.md`;
+  const name = `${base}.fulltext.md`;
+  let outPath = inFolder(deps.layout.fulltext, name);
+  // A derivative the note already links keeps its place after the folder setting changes.
+  if (typeof data.fulltext === "string") {
+    const linked = vault.resolveLink(linkTarget(data.fulltext), notePath);
+    if (linked && linked.split("/").pop() === name) outPath = linked;
+  }
   const clash = foldCollision(outPath, vault.listPaths());
   if (clash) {
     return conflict(`“${clash.existing}” differs from the target “${clash.target}” only by letter case or Unicode form. Rename or move it, then try again.`, [
@@ -264,7 +271,7 @@ async function writeOutput(outPath: string, next: string, prov: Provenance, deps
   const { vault } = deps;
   if (!(vault.listPaths().includes(outPath) || (await vault.existsOnDisk(outPath)))) {
     try {
-      for (const folder of ["paper", "paper/attachments", FULLTEXT_DIR]) {
+      for (const folder of folderChain(outPath.split("/").slice(0, -1).join("/"))) {
         if (!(await vault.existsOnDisk(folder))) await vault.createFolder(folder);
       }
       await vault.createText(outPath, next);

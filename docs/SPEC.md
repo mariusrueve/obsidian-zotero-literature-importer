@@ -18,7 +18,7 @@ Build a one-way, local, desktop Obsidian plugin and release it in the Obsidian C
 | `<PDF folder>/<citekey>.pdf` | Byte-for-byte copy of the selected attachment |
 | `<full-text folder>/<citekey>.fulltext.md` | Generated PDF.js extraction |
 
-The folders default to `paper`, `paper/attachments/pdf`, and `paper/attachments/md`. Settings accept vault-relative folders only (no `..`, no absolute paths; the vault root is allowed for notes) and the Zotero local API port (default 23119). A changed setting applies to files created afterwards: existing notes are found by identity, and existing PDF and full-text files by the note's links.
+The folders default to `paper`, `paper/attachments/pdf`, and `paper/attachments/md`. Settings accept vault-relative folders only (no `..`, absolute paths, or hidden folders; an empty value is the vault root) and the Zotero local API port (default 23119). A changed setting applies to files created afterwards: existing notes are found by identity, and existing PDF and full-text files by the note's links.
 
 On create, write `type: paper`, the bibliographic fields below, Zotero identity, an empty user-owned `relation` list, and a `pdf` link if the copy exists. Use ordinary Obsidian YAML and vault-relative quoted wikilinks. Example relations include `"[[WP1]]"` and `"[[WP2]]"` in the same list. Keep the initial note body minimal.
 
