@@ -25,7 +25,7 @@ Release v1.0.0 to the Community Plugins directory (SPEC Release, ACCEPTANCE Rele
 - The Obsidian CLI targets the focused vault, and `vault=.dev-vault` resolves to the RDKit repo's vault. Guard every live `eval` with `app.vault.adapter.basePath` and abort unless it is this repo's `.dev-vault` (id: `obsidian vaults verbose`).
 - CLI `eval` takes an expression: wrap async steps in `(async()=>{...})()`; `require("obsidian")` is unavailable. SuggestModal prompts are `.prompt`; cancel every prompt before the next import.
 - `pdfjs-dist` is pinned exactly; the build's `pdfjs-private` patch fails loudly if `globalThis.pdfjsLib = {` moves on upgrade.
-- `main.js` stays unminified (2.1 MB; minifying saves 0.5 MB) for reviewability, like the sibling plugin.
+- `main.js` stays unminified (2.3 MB with the legacy PDF.js build) for reviewability, like the sibling plugin.
 - Tags have no `v` prefix (`.npmrc`); `npm version x.y.z` updates manifest.json and versions.json.
 - Better BibTeX ignores `Citation Key:` in Extra; Zotero drops `localAPI.enabled` from prefs.js when false.
 - Scratch vault only. Keep library responses, real papers, item keys, and real paths out of the repo.

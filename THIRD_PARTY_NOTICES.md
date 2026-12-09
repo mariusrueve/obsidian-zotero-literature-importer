@@ -6,7 +6,7 @@ modified only so that it does not publish itself as `globalThis.pdfjsLib` (see
 
 | Component | Version | Where it comes from | License |
 | --- | --- | --- | --- |
-| PDF.js (`pdfjs-dist`: `build/pdf.mjs`, `build/pdf.worker.min.mjs`) | 6.5.438 | https://github.com/mozilla/pdf.js | Apache-2.0 |
+| PDF.js (`pdfjs-dist` legacy build: `legacy/build/pdf.mjs`, `legacy/build/pdf.worker.min.mjs`) | 6.5.438 | https://github.com/mozilla/pdf.js | Apache-2.0 |
 
 PDF.js does not ship a NOTICE file. Its license follows.
 

@@ -1,5 +1,5 @@
 // The bundled PDF.js worker, embedded in main.js and started from a blob URL: no network fetch.
-import { PDFWorker } from "pdfjs-dist";
+import { PDFWorker } from "pdfjs-dist/legacy/build/pdf.mjs";
 import workerSource from "pdfjs-worker-source";
 import type { PdfTextReader } from "./extract.ts";
 import { pdfjsReader } from "./pdf-reader.ts";

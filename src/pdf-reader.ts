@@ -1,5 +1,5 @@
 // PDF.js adapter for the extraction port. The plugin passes its bundled worker; Node tests pass none.
-import { getDocument, version, type PDFWorker } from "pdfjs-dist";
+import { getDocument, version, type PDFWorker } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { PdfReadError, type PdfDocument, type PdfTextReader, type TextRun } from "./extract.ts";
 
 export function pdfjsReader(worker?: () => PDFWorker): PdfTextReader {

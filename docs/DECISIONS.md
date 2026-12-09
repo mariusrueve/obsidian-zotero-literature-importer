@@ -50,3 +50,6 @@
 
 - **Make folders configurable; keep note and frontmatter layouts fixed.** Defaults equal the original `paper/` layout, and settings apply only to new files.
   Identity matching scans the whole vault and links resolve by path, so moving the defaults never orphans existing notes, while fixed frontmatter keeps refresh and adoption rules unchanged.
+
+- **Bundle the legacy PDF.js build.** Both `pdf.mjs` and the embedded worker come from `pdfjs-dist/legacy/build`.
+  The modern build calls 2025 APIs such as `Uint8Array.prototype.toHex`; without them (Node 24, Obsidian installers with older Electron) every PDF failed as unreadable. The legacy build polyfills them for +0.2 MB.

@@ -20,7 +20,7 @@ const pdfjsWorkerSource = {
   name: "pdfjs-worker-source",
   setup(b) {
     // A package-relative path keeps absolute paths out of main.js.
-    const spec = "pdfjs-dist/build/pdf.worker.min.mjs";
+    const spec = "pdfjs-dist/legacy/build/pdf.worker.min.mjs";
     b.onResolve({ filter: /^pdfjs-worker-source$/ }, () => ({ path: spec, namespace: "pdfjs-worker-source" }));
     b.onLoad({ filter: /.*/, namespace: "pdfjs-worker-source" }, async () => ({
       contents: await readFile(require.resolve(spec), "utf8"),
@@ -35,7 +35,7 @@ const GLOBALS = ["globalThis.pdfjsLib = {", "globalThis._pdfjsTestingUtils = {"]
 const pdfjsPrivate = {
   name: "pdfjs-private",
   setup(b) {
-    b.onLoad({ filter: /pdfjs-dist[\\/]build[\\/]pdf\.mjs$/ }, async (args) => {
+    b.onLoad({ filter: /pdfjs-dist[\\/]legacy[\\/]build[\\/]pdf\.mjs$/ }, async (args) => {
       let contents = await readFile(args.path, "utf8");
       for (const g of GLOBALS) {
         if (contents.split(g).length !== 2) throw new Error(`pdfjs-private: expected one “${g}” in ${args.path}`);
