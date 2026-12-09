@@ -23,3 +23,12 @@
 
 - **Reject unsafe citekeys; never sanitize them.** Refuse `\ / : * ? " < > | # ^ [ ]`, control characters, edge whitespace or dots, and keys over 200 characters.
   The citekey is stored verbatim and names the files, so the user corrects it in Zotero instead of the vault drifting from the source.
+
+- **Patch frontmatter by splicing lines, then verify by re-parsing.** Not `processFrontMatter`; unchanged lines, comments, quoting, and the body keep their bytes.
+  Obsidian re-serializes the whole block, rewriting user properties. A patch that fails to round-trip, or YAML the splitter cannot segment, stops with no write.
+
+- **Adoption adds `type: paper` only when `type` is absent.** It appears in the preview like any other change; an existing `type` is user-owned.
+  Adopted notes then match queries on literature notes without overriding a user's own classification.
+
+- **An edit between preview and confirmation stops the write.** The user re-runs to review the current text; there is no automatic re-preview.
+  The write compares the whole note with the previewed text inside `vault.process`, so only reviewed changes are ever applied.

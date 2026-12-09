@@ -1,45 +1,45 @@
 # Project State
 
-**Branch** main | **HEAD** ae9fce5 | **Updated** 2026-12-09
+**Branch** main | **HEAD** a4e09a5 | **Updated** 2026-12-09
 
 ## Current Objective
 
-Pending. The build and import milestone (docs/ACCEPTANCE.md) is done; agree the next objective. Proposed: SPEC "Implementation order" step 3 (identity refresh, explicit adoption, Add PDF).
+Pending. SPEC step 3 (identity refresh, explicit adoption, Add PDF) is done and committed. Proposed next: SPEC step 4 (PDF.js extraction).
 
 ## Verified Working
 
-- `npm run build` (typecheck + esbuild) and `npm test`: 28/28 pass (synthetic fixtures, node:test, Node 26).
-- Live, Obsidian 1.15.1 + Zotero 10.0.10, scratch vault `.dev-vault`, driven via Obsidian CLI `eval`:
-  - Plugin loads, no captured errors. Search modal finds the fixture by title, surname, and citekey (rank 0).
-  - Linked (from a 2-PDF item) and stored imports: SHA-256 identical to Zotero originals; `pdf` links open in the PDF viewer.
-  - 2-PDF prompt: cancel writes nothing; choosing one copies only it. No-PDF item: decline writes nothing; accept writes note without `pdf`.
-  - Unrelated target PDF and case-variant note name: conflict, vault unchanged. Simulated note write failure after copy: rollback, retry yields one pair.
-  - Overlapping attempts: one created, one "already in the vault". Re-import: no writes; a moved/renamed note is found by identity.
-  - Zotero quit: ECONNREFUSED notice. Local API disabled: 403 recovery notice. Neither opens search or writes.
-- Client paging live: page size 5 over 37 items finds the last item by exact citekey.
-- Identity is `zotero_library: "user"` + item key: id 0 imports, group items refused (tests); both dev-vault papers re-imported live, identical, re-import finds them.
+- `npm run build` and `npm test`: 53/53 pass (synthetic fixtures; `yaml` 2.9.1 dev dependency parses in tests).
+- `src/frontmatter.ts`: line-splice patch, appends new keys, creates missing frontmatter, keeps CRLF, re-parses to verify; refuses BOM, unclosed fence, duplicates, merge keys, non-mapping YAML.
+- Live, Obsidian 1.15.1 + Zotero 10.0.10, `.dev-vault`, Obsidian CLI `eval` clicking the real modals:
+  - Unchanged identified note: no prompt, hash and mtime unchanged.
+  - Moved note with edited citekey and title: found by identity, two-row preview. Decline was byte-identical; an edit during preview gave a "changed after the preview" conflict; accept changed only those 2 lines, path kept, nothing at the new citekey path.
+  - Sparse identity-free note (tags, quoted relation, comment, prose): adopt preview with identity. Decline byte-identical; accept added fields, DOI normalized, body kept, no attachment touched.
+  - Note without frontmatter adopted; body intact. Malformed YAML: conflict, no write.
+  - Add PDF: reused an identical target copy, made a fresh copy after delete (SHA matches original), rerun said "already links".
+  - Add PDF on 2-PDF item: unrelated file at target was a conflict and survived; choosing the stored PDF gave an identical copy. Simulated `vault.process` failure rolled back the copy, retry succeeded.
 
 ## Open / Broken / Unverified
 
-- Missing/unsafe citekey and Unicode-form collisions: unit tests only (all live items have safe ASCII keys).
-- Plugin page size is 100, so the UI never paged live (37 items); paging proven via client only.
-- Opening the original from Zotero after import not exercised in Zotero's UI (file confirmed present and identical).
-- Identity-free note at target and existing identity stop with a conflict / "already in vault"; refresh and adoption are not built.
+- Unit only: DOI conflict on adoption, duplicate identity claims, partial identity, a refreshed field absent from Zotero, Add PDF with a dangling link to target.
+- Citekey change made in Zotero itself was not tried live (simulated by editing the note).
+- Adoption writes `type: "paper"` quoted (new notes write `type: paper`); same value, cosmetic.
+- Add PDF command shows only when the metadata cache sees `zotero_item_key`.
+- Missing/unsafe citekey and Unicode-form collisions: unit tests only. UI paging never exercised live (page size 100).
 
 ## Active Constraints & Dead Ends
 
 - Zotero returns NFD paths for NFC on-disk names; see the NFC decision in docs/DECISIONS.md.
-- Fixture: `~/ZoteroLinkedTest/Linked Tëst Paper.pdf` (2 pages), linked base-relative under a test item that also has a stored PDF.
-- `.dev-vault` holds two imported papers; two known vaults are named `.dev-vault`, so check `app.vault.adapter.basePath` before CLI writes.
+- The fixture test item has two PDFs: the linked fixture (used by its vault copy) and a stored PDF.
+- `.dev-vault` holds two imported papers (restored after the step-3 checks; both re-import as "already in the vault"); two known vaults are named `.dev-vault`, so check `app.vault.adapter.basePath` before CLI writes.
+- CLI `eval` takes an expression: wrap async steps in `(async()=>{...})()`, no top-level `return`.
 - Zotero drops `localAPI.enabled` from prefs.js when false; re-add the line (Zotero closed) to re-enable.
-- `vault.delete(folder)` needs `force=true` even for an empty folder.
 - Scratch vault only. Keep library responses and real paths out of the repo.
 
 ## Immediate Next Step
 
-1. Agree the next objective. If step 3: read docs/SPEC.md "Import, refresh, and adoption" and the "Preserve existing work" checks, then start a pure frontmatter patch module in `src/` with synthetic tests.
+1. Agree the next objective. If step 4: read docs/SPEC.md "Extract PDF text" and the matching docs/ACCEPTANCE.md checks, then add a bundled PDF.js worker-loading probe to `esbuild.config.mjs`.
 
 ## Parking Lot
 
-- Remove the fixture attachment and reset the base directory once Add PDF checks are done.
+- Remove the fixture attachment and reset the base directory once extraction checks are done.
 - Live paging check through the plugin UI (needs >100 matches or a configurable page size).
