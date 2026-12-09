@@ -6,7 +6,7 @@
   "main": "main.js",
   "type": "module",
   "engines": {
-    "node": ">=22.13"
+    "node": ">=24"
   },
   "scripts": {
     "dev": "node esbuild.config.mjs --watch",
@@ -14,7 +14,9 @@
     "test": "node --test \"test/**/*.test.ts\"",
     "build": "npm run typecheck && node esbuild.config.mjs",
     "dev:install": "npm run build && mkdir -p .dev-vault/.obsidian/plugins/zotero-literature-importer && cp main.js manifest.json styles.css .dev-vault/.obsidian/plugins/zotero-literature-importer/",
-    "lint": "eslint . --max-warnings 0"
+    "lint": "eslint . --max-warnings 0",
+    "check:bundle": "node scripts/check-bundle.mjs",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run check:bundle"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -28,5 +30,6 @@
     "typescript": "5.9.3",
     "typescript-eslint": "8.74.0",
     "yaml": "2.9.1"
-  }
+  },
+  "license": "MIT"
 }
