@@ -1,39 +1,44 @@
 # Project State
 
-**Branch** main | **HEAD** e928b5a (uncommitted: docs/STATE.md, docs/DECISIONS.md) | **Updated** 2026-12-09
+**Branch** main | **HEAD** 04d4df0 | **Updated** 2026-12-09
 
 ## Current Objective
 
-Build and import milestone (docs/ACCEPTANCE.md): search My Library by title, author, and citekey, then import one parent item with a byte-for-byte PDF copy into a scratch vault.
+Pending. The build and import milestone (docs/ACCEPTANCE.md) is done; agree the next objective. Proposed: SPEC "Implementation order" step 3 (identity refresh, explicit adoption, Add PDF).
 
 ## Verified Working
 
-- `npm ci` + `npm run build` on a clean checkout: pass, emits main.js (npm warns that the esbuild postinstall script did not run; build unaffected).
-- Zotero contract milestone, live on Zotero 10.0.10 / macOS: all checks pass.
-  - `GET /api/`: 200 when enabled; 403 text "Local API is not enabled" when disabled.
-  - `/users/0/items/top`: JSON array, `Total-Results` and `Link` next/last headers.
-  - Item JSON: `library.type=user`, numeric `library.id`, citekey in native `data.citationKey`.
-  - `q` (default `titleCreatorYear`) matches title, surname, and citekey, but also citekey prefix and lowercase; exact lookup needs local `data.citationKey === key`.
-  - `/children` exposes `linkMode`: `imported_url` (stored) or `linked_file`.
-  - `/file/view/url`: 200, `text/plain` body with a `file://` URL. Stored, absolute linked, and base-relative linked (`data.path` = `attachments:...`) PDFs all resolve to readable PDFs; names with spaces and non-ASCII work.
+- `npm run build` (typecheck + esbuild) and `npm test`: 27/27 pass (synthetic fixtures, node:test, Node 26).
+- Live, Obsidian 1.15.1 + Zotero 10.0.10, scratch vault `.dev-vault`, driven via Obsidian CLI `eval`:
+  - Plugin loads, no captured errors. Search modal finds the fixture by title, surname, and citekey (rank 0).
+  - Linked (from a 2-PDF item) and stored imports: SHA-256 identical to Zotero originals; `pdf` links open in the PDF viewer.
+  - 2-PDF prompt: cancel writes nothing; choosing one copies only it. No-PDF item: decline writes nothing; accept writes note without `pdf`.
+  - Unrelated target PDF and case-variant note name: conflict, vault unchanged. Simulated note write failure after copy: rollback, retry yields one pair.
+  - Overlapping attempts: one created, one "already in the vault". Re-import: no writes; a moved/renamed note is found by identity.
+  - Zotero quit: ECONNREFUSED notice. Local API disabled: 403 recovery notice. Neither opens search or writes.
+- Client paging live: page size 5 over 37 items finds the last item by exact citekey.
 
 ## Open / Broken / Unverified
 
-- Built plugin not yet loaded in Obsidian Desktop; Obsidian version not recorded.
-- Zotero-offline error shape (connection refused) not observed live.
-- Discovering a match beyond the first page needs a small page size in tests (the library has 34 top items).
+- Missing/unsafe citekey and Unicode-form collisions: unit tests only (all live items have safe ASCII keys).
+- Plugin page size is 100, so the UI never paged live (37 items); paging proven via client only.
+- Opening the original from Zotero after import not exercised in Zotero's UI (file confirmed present and identical).
+- Identity-free note at target and existing identity stop with a conflict / "already in vault"; refresh and adoption are not built.
 
 ## Active Constraints & Dead Ends
 
 - Zotero returns NFD paths for NFC on-disk names; see the NFC decision in docs/DECISIONS.md.
-- Fixture: `~/ZoteroLinkedTest/Linked Tëst Paper.pdf` (2 pages, words `alphaquokka`, `betanarwhal`), linked base-relative under a real test item. Base directory = `~/ZoteroLinkedTest/`.
+- Fixture: `~/ZoteroLinkedTest/Linked Tëst Paper.pdf` (2 pages), linked base-relative under a test item that also has a stored PDF.
+- `.dev-vault` holds two imported papers; two known vaults are named `.dev-vault`, so check `app.vault.adapter.basePath` before CLI writes.
+- Zotero drops `localAPI.enabled` from prefs.js when false; re-add the line (Zotero closed) to re-enable.
+- `vault.delete(folder)` needs `force=true` even for an empty folder.
 - Scratch vault only. Keep library responses and real paths out of the repo.
 
 ## Immediate Next Step
 
-1. Create `src/zotero.ts`: a loopback client for `/users/0/items/top` with paginated `q` search, exact-citekey local filter, children/PDF listing, `file/view/url` to path, and distinct errors for disabled API (403), offline, malformed JSON, and unreadable file.
-2. Then wire search → select → import into `src/main.ts` per docs/SPEC.md "Vault layout".
+1. Agree the next objective. If step 3: read docs/SPEC.md "Import, refresh, and adoption" and the "Preserve existing work" checks, then start a pure frontmatter patch module in `src/` with synthetic tests.
 
 ## Parking Lot
 
-- Remove the fixture attachment and reset the base directory after the import checks.
+- Remove the fixture attachment and reset the base directory once Add PDF checks are done.
+- Live paging check through the plugin UI (needs >100 matches or a configurable page size).
