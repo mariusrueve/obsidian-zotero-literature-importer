@@ -11,9 +11,12 @@
   "scripts": {
     "dev": "node esbuild.config.mjs --watch",
     "typecheck": "tsc --noEmit",
-    "build": "npm run typecheck && node esbuild.config.mjs"
+    "test": "node --test \"test/**/*.test.ts\"",
+    "build": "npm run typecheck && node esbuild.config.mjs",
+    "dev:install": "npm run build && mkdir -p .dev-vault/.obsidian/plugins/zotero-literature-importer && cp main.js manifest.json .dev-vault/.obsidian/plugins/zotero-literature-importer/"
   },
   "devDependencies": {
+    "@types/node": "22.20.7",
     "esbuild": "0.28.2",
     "obsidian": "1.14.4",
     "typescript": "5.9.3"

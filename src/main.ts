@@ -1,13 +1,238 @@
-import { Notice, Plugin } from "obsidian";
+import { type App, Modal, Notice, Plugin, Setting, SuggestModal, TFile } from "obsidian";
+import { basename } from "node:path";
+import { ImportError, Serializer, importPaper, type ImportOutcome, type PdfCandidate, type Prompts } from "./importer.ts";
+import { ObsidianVault, localSource } from "./obsidian-io.ts";
+import { ZoteroClient, ZoteroError, checkReadablePdf, type ZoteroItem } from "./zotero.ts";
+
+const FATAL_KINDS = new Set(["disabled", "offline", "timeout"]);
 
 export default class ZoteroLiteratureImporter extends Plugin {
+  private readonly client = new ZoteroClient();
+  private readonly serial = new Serializer();
+
   onload(): void {
     this.addCommand({
-      id: "check-development-install",
-      name: "Check development install",
-      callback: () => {
-        new Notice("Zotero Literature Importer scaffold loaded.");
-      },
+      id: "import-paper",
+      name: "Import paper",
+      callback: () => void this.startImport(),
     });
+  }
+
+  private async startImport(): Promise<void> {
+    try {
+      await this.client.ping();
+    } catch (e) {
+      showError(e);
+      return;
+    }
+    new ZoteroSearchModal(this.app, this.client, (item) => void this.serial.run(() => this.importItem(item))).open();
+  }
+
+  private async importItem(selected: ZoteroItem): Promise<void> {
+    try {
+      const item = await this.client.getItem(selected.key);
+      const candidates = await this.resolveCandidates(item.key);
+      const outcome = await importPaper(item, candidates, {
+        vault: new ObsidianVault(this.app),
+        source: localSource,
+        prompts: this.prompts(),
+      });
+      await this.report(outcome, String(item.data.citationKey));
+    } catch (e) {
+      showError(e);
+    }
+  }
+
+  private async resolveCandidates(parentKey: string): Promise<PdfCandidate[]> {
+    const pdfs = await this.client.getPdfAttachments(parentKey);
+    return Promise.all(
+      pdfs.map(async (p): Promise<PdfCandidate> => {
+        const kind = p.linkMode === "linked_file" ? "linked" : "stored";
+        const base = { attachmentKey: p.key, label: `${p.title || p.filename || p.key} (${kind})` };
+        try {
+          const path = await this.client.resolveAttachmentPath(p.key);
+          await checkReadablePdf(path);
+          return { ...base, label: `${basename(path).normalize("NFC")} (${kind})`, sourcePath: path };
+        } catch (e) {
+          if (e instanceof ZoteroError && !FATAL_KINDS.has(e.kind)) return { ...base, problem: e.message };
+          throw e;
+        }
+      }),
+    );
+  }
+
+  private prompts(): Prompts {
+    return {
+      choosePdf: (readable) => new PdfChoiceModal(this.app, readable).choose(),
+      confirmMetadataOnly: (unavailable) => new MetadataOnlyModal(this.app, unavailable).ask(),
+    };
+  }
+
+  private async report(outcome: ImportOutcome, citekey: string): Promise<void> {
+    switch (outcome.kind) {
+      case "created": {
+        const what = outcome.pdfPath ? (outcome.reusedPdf ? "with the PDF copy left by an earlier attempt" : "with PDF") : "without PDF";
+        new Notice(`Imported ${citekey} ${what}.`);
+        await this.open(outcome.notePath);
+        return;
+      }
+      case "existing":
+        new Notice(`${citekey} is already in the vault at ${outcome.notePath}. Nothing was changed.`);
+        await this.open(outcome.notePath);
+        return;
+      case "conflict": {
+        const paths = outcome.paths?.length ? `\n\n${outcome.paths.join("\n")}` : "";
+        new Notice(`Import stopped: ${outcome.message}${paths}`, 0);
+        return;
+      }
+      case "cancelled":
+        new Notice("Import cancelled. Nothing was written.");
+        return;
+    }
+  }
+
+  private async open(path: string): Promise<void> {
+    const file = this.app.vault.getFileByPath(path);
+    if (file instanceof TFile) await this.app.workspace.getLeaf(false).openFile(file);
+  }
+}
+
+function showError(e: unknown): void {
+  if (e instanceof ZoteroError || e instanceof ImportError) {
+    new Notice(e instanceof ZoteroError ? `${e.message} Nothing was written.` : e.message, 0);
+  } else {
+    console.error("[Zotero Literature Importer]", e);
+    new Notice(`Unexpected error: ${(e as Error)?.message ?? e}. See the developer console.`, 0);
+  }
+}
+
+class ZoteroSearchModal extends SuggestModal<ZoteroItem> {
+  private readonly client: ZoteroClient;
+  private readonly onPick: (item: ZoteroItem) => void;
+  private latest = "";
+  private last: ZoteroItem[] = [];
+
+  constructor(app: App, client: ZoteroClient, onPick: (item: ZoteroItem) => void) {
+    super(app);
+    this.client = client;
+    this.onPick = onPick;
+    this.setPlaceholder("Search My Library by title, author, or citekey");
+    this.emptyStateText = "Type at least two characters.";
+  }
+
+  async getSuggestions(query: string): Promise<ZoteroItem[]> {
+    this.latest = query;
+    if (query.trim().length < 2) {
+      this.emptyStateText = "Type at least two characters.";
+      return [];
+    }
+    await new Promise((r) => window.setTimeout(r, 250));
+    if (query !== this.latest) return this.last;
+    try {
+      const res = await this.client.search(query);
+      if (query !== this.latest) return this.last;
+      this.emptyStateText = "No matching parent items in My Library.";
+      this.last = res.items;
+      if (res.truncated) new Notice(`Showing the first ${res.items.length} of ${res.total} matches. Refine the search.`);
+      return res.items;
+    } catch (e) {
+      this.emptyStateText = e instanceof Error ? e.message : String(e);
+      return [];
+    }
+  }
+
+  renderSuggestion(item: ZoteroItem, el: HTMLElement): void {
+    el.createDiv({ text: item.data.title || "(untitled)" });
+    const parts = [item.meta.creatorSummary, item.meta.parsedDate?.slice(0, 4), item.data.citationKey ? `@${item.data.citationKey}` : "no citekey"];
+    el.createEl("small", { text: parts.filter(Boolean).join(" · ") });
+  }
+
+  onChooseSuggestion(item: ZoteroItem): void {
+    this.onPick(item);
+  }
+}
+
+class PdfChoiceModal extends SuggestModal<PdfCandidate> {
+  private readonly candidates: PdfCandidate[];
+  private resolve: (c: PdfCandidate | null) => void = () => {};
+  private chosen = false;
+
+  constructor(app: App, candidates: PdfCandidate[]) {
+    super(app);
+    this.candidates = candidates;
+    this.setPlaceholder("Several PDFs are attached. Choose the one to copy into the vault.");
+  }
+
+  choose(): Promise<PdfCandidate | null> {
+    return new Promise((resolve) => {
+      this.resolve = resolve;
+      this.open();
+    });
+  }
+
+  getSuggestions(query: string): PdfCandidate[] {
+    const q = query.toLowerCase();
+    return this.candidates.filter((c) => c.label.toLowerCase().includes(q));
+  }
+
+  renderSuggestion(c: PdfCandidate, el: HTMLElement): void {
+    el.createDiv({ text: c.label });
+  }
+
+  onChooseSuggestion(c: PdfCandidate): void {
+    this.chosen = true;
+    this.resolve(c);
+  }
+
+  onClose(): void {
+    // Obsidian closes the modal before calling onChooseSuggestion.
+    window.setTimeout(() => {
+      if (!this.chosen) this.resolve(null);
+    }, 0);
+  }
+}
+
+class MetadataOnlyModal extends Modal {
+  private readonly unavailable: PdfCandidate[];
+  private resolve: (ok: boolean) => void = () => {};
+  private answered = false;
+
+  constructor(app: App, unavailable: PdfCandidate[]) {
+    super(app);
+    this.unavailable = unavailable;
+  }
+
+  ask(): Promise<boolean> {
+    return new Promise((resolve) => {
+      this.resolve = resolve;
+      this.open();
+    });
+  }
+
+  onOpen(): void {
+    this.setTitle("No readable PDF");
+    const { contentEl } = this;
+    if (this.unavailable.length === 0) {
+      contentEl.createEl("p", { text: "This item has no PDF attachment in Zotero." });
+    } else {
+      contentEl.createEl("p", { text: "No attached PDF can be copied:" });
+      const ul = contentEl.createEl("ul");
+      for (const c of this.unavailable) ul.createEl("li", { text: `${c.label}: ${c.problem ?? "unavailable"}` });
+    }
+    contentEl.createEl("p", { text: "Import the metadata only? The note will have no PDF link." });
+    new Setting(contentEl)
+      .addButton((b) => b.setButtonText("Cancel").onClick(() => this.finish(false)))
+      .addButton((b) => b.setButtonText("Import metadata only").setCta().onClick(() => this.finish(true)));
+  }
+
+  private finish(ok: boolean): void {
+    this.answered = true;
+    this.resolve(ok);
+    this.close();
+  }
+
+  onClose(): void {
+    this.contentEl.empty();
+    if (!this.answered) this.resolve(false);
   }
 }

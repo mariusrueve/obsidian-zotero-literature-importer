@@ -1,0 +1,168 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { ImportError, Serializer, foldCollision, importPaper, type PdfCandidate } from "../src/importer.ts";
+import { FakeSource, FakeVault, item, pdfBytes, prompts } from "./fakes.ts";
+
+const NOTE = "paper/doeSynthetic2021.md";
+const PDF = "paper/attachments/pdf/doeSynthetic2021.pdf";
+const A: PdfCandidate = { attachmentKey: "ATTA", label: "Linked Tëst Paper.pdf", sourcePath: "/src/a.pdf" };
+const B: PdfCandidate = { attachmentKey: "ATTB", label: "Other.pdf", sourcePath: "/src/b.pdf" };
+const source = () => new FakeSource({ "/src/a.pdf": pdfBytes("A"), "/src/b.pdf": pdfBytes("B") });
+const bytesOf = (v: unknown) => Buffer.from(v as ArrayBuffer).toString();
+
+test("single readable PDF: copies byte-for-byte, links it, writes identity", async () => {
+  const vault = new FakeVault({ "Welcome.md": "hi" });
+  const { prompts: p, calls } = prompts();
+  const out = await importPaper(item(), [A], { vault, source: source(), prompts: p });
+  assert.deepEqual(out, { kind: "created", notePath: NOTE, pdfPath: PDF, reusedPdf: false });
+  assert.deepEqual(calls, []);
+  assert.equal(bytesOf(vault.files.get(PDF)), bytesOf(pdfBytes("A")));
+  const note = vault.files.get(NOTE) as string;
+  assert.match(note, /pdf: "\[\[paper\/attachments\/pdf\/doeSynthetic2021\.pdf\]\]"/);
+  assert.match(note, /zotero_attachment_key: "ATTA"/);
+  assert.match(note, /zotero_library: "users\/4242"/);
+  assert.deepEqual(vault.log.filter((l) => l.startsWith("write")), [`write ${PDF}`, `write ${NOTE}`]);
+});
+
+test("multiple PDFs prompt and copy only the chosen one", async () => {
+  const vault = new FakeVault();
+  const { prompts: p, calls } = prompts({ choose: (c) => c[1] });
+  const out = await importPaper(item(), [A, B], { vault, source: source(), prompts: p });
+  assert.equal(out.kind, "created");
+  assert.deepEqual(calls, ["choose:ATTA,ATTB"]);
+  assert.equal(bytesOf(vault.files.get(PDF)), bytesOf(pdfBytes("B")));
+  assert.equal([...vault.files.keys()].filter((k) => k.endsWith(".pdf")).length, 1);
+});
+
+test("cancelling the PDF choice leaves the vault untouched", async () => {
+  const vault = new FakeVault({ "Welcome.md": "hi" });
+  const before = vault.snapshot();
+  const out = await importPaper(item(), [A, B], { vault, source: source(), prompts: prompts().prompts });
+  assert.deepEqual(out, { kind: "cancelled" });
+  assert.equal(vault.snapshot(), before);
+});
+
+test("no readable PDF: decline leaves vault untouched; accept writes note without link", async () => {
+  const broken: PdfCandidate = { attachmentKey: "ATTX", label: "gone.pdf", problem: "missing" };
+  const vault = new FakeVault();
+  const before = vault.snapshot();
+  assert.deepEqual(await importPaper(item(), [broken], { vault, source: source(), prompts: prompts().prompts }), { kind: "cancelled" });
+  assert.equal(vault.snapshot(), before);
+
+  const { prompts: p, calls } = prompts({ metadataOnly: true });
+  const out = await importPaper(item(), [broken], { vault, source: source(), prompts: p });
+  assert.deepEqual(out, { kind: "created", notePath: NOTE, pdfPath: null, reusedPdf: false });
+  assert.deepEqual(calls, ["metadata-only"]);
+  assert.doesNotMatch(vault.files.get(NOTE) as string, /pdf:/);
+  assert.ok(!vault.folders.has("paper/attachments"));
+});
+
+test("missing or unsafe citekey is a conflict with no writes", async () => {
+  for (const citationKey of [undefined, "doe:2021"]) {
+    const vault = new FakeVault();
+    const out = await importPaper(item({ citationKey }), [A], { vault, source: source(), prompts: prompts().prompts });
+    assert.equal(out.kind, "conflict");
+    assert.equal(vault.log.length, 0);
+  }
+});
+
+test("case and Unicode-normalization collisions are conflicts", async () => {
+  for (const existing of ["paper/DoeSynthetic2021.md", "Paper/other.md", "paper/attachments/PDF/x.pdf"]) {
+    const vault = new FakeVault({ [existing]: "x" });
+    const before = vault.snapshot();
+    const out = await importPaper(item(), [A], { vault, source: source(), prompts: prompts().prompts });
+    assert.equal(out.kind, "conflict", existing);
+    assert.equal(vault.snapshot(), before);
+  }
+  const nfc = "paper/müller2020.md";
+  const nfd = nfc.normalize("NFD");
+  assert.deepEqual(foldCollision(nfc, [nfd]), { target: nfc, existing: nfd });
+  assert.equal(foldCollision(nfc, [nfc]), null);
+});
+
+test("unrelated file at the PDF target is a conflict and survives", async () => {
+  const vault = new FakeVault({ [PDF]: pdfBytes("unrelated") });
+  const before = vault.snapshot();
+  const out = await importPaper(item(), [A], { vault, source: source(), prompts: prompts().prompts });
+  assert.equal(out.kind, "conflict");
+  assert.equal(vault.snapshot(), before);
+});
+
+test("existing note: same identity opens it, other identity or none is a conflict", async () => {
+  const mine = '---\nzotero_library: "users/4242"\nzotero_item_key: "ITEMAAAA"\n---\nbody';
+  const moved = new FakeVault({ "elsewhere/renamed.md": mine });
+  assert.deepEqual(await importPaper(item(), [A], { vault: moved, source: source(), prompts: prompts().prompts }), {
+    kind: "existing",
+    notePath: "elsewhere/renamed.md",
+  });
+
+  const dup = new FakeVault({ "a.md": mine, "b.md": mine });
+  const out = await importPaper(item(), [A], { vault: dup, source: source(), prompts: prompts().prompts });
+  assert.equal(out.kind, "conflict");
+  assert.deepEqual(out.kind === "conflict" && out.paths, ["a.md", "b.md"]);
+
+  for (const text of ['---\nzotero_library: "users/4242"\nzotero_item_key: "OTHERKEY"\n---\n', "plain note, no frontmatter", "---\n<<malformed>>\n---\n"]) {
+    const vault = new FakeVault({ [NOTE]: text });
+    const before = vault.snapshot();
+    const res = await importPaper(item(), [A], { vault, source: source(), prompts: prompts().prompts });
+    assert.equal(res.kind, "conflict", text);
+    assert.equal(vault.snapshot(), before);
+  }
+});
+
+test("note write failure after copy rolls back only this attempt's files", async () => {
+  const vault = new FakeVault({ "Welcome.md": "hi" });
+  const before = vault.snapshot();
+  vault.failCreateText = new Error("disk full");
+  await assert.rejects(importPaper(item(), [A], { vault, source: source(), prompts: prompts().prompts }), (e) => {
+    return e instanceof ImportError && /disk full/.test(e.message) && /removed/.test(e.message);
+  });
+  assert.equal(vault.snapshot(), before);
+
+  vault.failCreateText = null;
+  const out = await importPaper(item(), [A], { vault, source: source(), prompts: prompts().prompts });
+  assert.equal(out.kind, "created");
+});
+
+test("retry after a failed rollback reuses the identical PDF and completes the pair", async () => {
+  const vault = new FakeVault();
+  vault.failCreateText = new Error("crash");
+  vault.failRemove = true;
+  await assert.rejects(importPaper(item(), [A], { vault, source: source(), prompts: prompts().prompts }), /Could not remove/);
+  assert.ok(vault.files.has(PDF));
+  assert.ok(!vault.files.has(NOTE));
+
+  vault.failCreateText = null;
+  vault.failRemove = false;
+  const out = await importPaper(item(), [A], { vault, source: source(), prompts: prompts().prompts });
+  assert.deepEqual(out, { kind: "created", notePath: NOTE, pdfPath: PDF, reusedPdf: true });
+
+  // A different chosen PDF must not adopt the leftover.
+  const v2 = new FakeVault({ [PDF]: pdfBytes("A") });
+  const res = await importPaper(item(), [B], { vault: v2, source: source(), prompts: prompts().prompts });
+  assert.equal(res.kind, "conflict");
+});
+
+test("overlapping attempts serialize into one note/PDF pair", async () => {
+  const vault = new FakeVault();
+  const serial = new Serializer();
+  const run = () => serial.run(() => importPaper(item(), [A], { vault, source: source(), prompts: prompts().prompts }));
+  const [a, b] = await Promise.all([run(), run()]);
+  assert.equal(a.kind, "created");
+  assert.deepEqual(b, { kind: "existing", notePath: NOTE });
+  assert.deepEqual([...vault.files.keys()].sort(), [PDF, NOTE]);
+});
+
+test("the vault is re-checked after the prompt", async () => {
+  const vault = new FakeVault();
+  const { prompts: p } = prompts({
+    choose: (c) => {
+      vault.files.set(NOTE, "appeared meanwhile");
+      return c[0];
+    },
+  });
+  const out = await importPaper(item(), [A, B], { vault, source: source(), prompts: p });
+  assert.equal(out.kind, "conflict");
+  assert.equal(vault.files.get(NOTE), "appeared meanwhile");
+  assert.ok(!vault.files.has(PDF));
+});

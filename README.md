@@ -1,6 +1,6 @@
 # Zotero Literature Importer
 
-A desktop Obsidian plugin project for bringing selected papers from your local Zotero library into a PhD vault. This kickoff includes a buildable plugin shell and the v1 implementation spec. The shell registers one smoke-test command.
+A desktop Obsidian plugin project for bringing selected papers from your local Zotero library into a PhD vault. This kickoff includes a buildable plugin shell and the v1 implementation spec. The plugin registers one command, **Import paper**.
 
 ## Start a coding session
 
@@ -22,6 +22,6 @@ npm ci
 npm run build
 ```
 
-Copy `manifest.json` and the generated `main.js` into `<scratch-vault>/.obsidian/plugins/zotero-literature-importer/`. Reload Obsidian, enable the plugin in Community plugins, and run **Zotero Literature Importer: Check development install**. It should show a notice. `npm run dev` rebuilds `main.js` on changes.
+`npm test` runs the synthetic-fixture tests. `npm run dev:install` builds and copies `manifest.json` and `main.js` into the git-ignored scratch vault at `.dev-vault/.obsidian/plugins/zotero-literature-importer/`. Reload Obsidian, enable the plugin in Community plugins, and run **Zotero Literature Importer: Import paper**. `npm run dev` rebuilds `main.js` on changes.
 
 For the Zotero check, run Zotero Desktop and enable **Allow other applications on this computer to communicate with Zotero** under Settings → Advanced. Use test items and PDFs you can keep in the scratch vault. Record versions and results without committing library contents or personal file paths. See [the v1 spec](docs/SPEC.md) and [acceptance checks](docs/ACCEPTANCE.md).
