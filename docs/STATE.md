@@ -1,6 +1,6 @@
 # Project State
 
-**Branch** main | **HEAD** 04d4df0 | **Updated** 2026-12-09
+**Branch** main | **HEAD** ae9fce5 | **Updated** 2026-12-09
 
 ## Current Objective
 
@@ -8,7 +8,7 @@ Pending. The build and import milestone (docs/ACCEPTANCE.md) is done; agree the 
 
 ## Verified Working
 
-- `npm run build` (typecheck + esbuild) and `npm test`: 27/27 pass (synthetic fixtures, node:test, Node 26).
+- `npm run build` (typecheck + esbuild) and `npm test`: 28/28 pass (synthetic fixtures, node:test, Node 26).
 - Live, Obsidian 1.15.1 + Zotero 10.0.10, scratch vault `.dev-vault`, driven via Obsidian CLI `eval`:
   - Plugin loads, no captured errors. Search modal finds the fixture by title, surname, and citekey (rank 0).
   - Linked (from a 2-PDF item) and stored imports: SHA-256 identical to Zotero originals; `pdf` links open in the PDF viewer.
@@ -17,6 +17,7 @@ Pending. The build and import milestone (docs/ACCEPTANCE.md) is done; agree the 
   - Overlapping attempts: one created, one "already in the vault". Re-import: no writes; a moved/renamed note is found by identity.
   - Zotero quit: ECONNREFUSED notice. Local API disabled: 403 recovery notice. Neither opens search or writes.
 - Client paging live: page size 5 over 37 items finds the last item by exact citekey.
+- Identity is `zotero_library: "user"` + item key: id 0 imports, group items refused (tests); both dev-vault papers re-imported live, identical, re-import finds them.
 
 ## Open / Broken / Unverified
 
