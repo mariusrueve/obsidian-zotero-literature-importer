@@ -31,5 +31,5 @@ Use a scratch vault and synthetic or redistributable fixtures. Record the tested
 
 - `npm run check` (typecheck, lint with zero warnings, tests, build, bundle check) passes locally and in CI on macOS, Windows, and Linux.
 - With non-default folders (nested, the vault root for notes, PDFs beside notes), import, Add PDF, refresh, and extraction place files as configured; existing notes and links keep working after the settings change.
-- On Windows and Linux, the live import of a stored and a linked PDF, Add PDF, and extraction succeed, and a cancel leaves the vault byte-for-byte unchanged.
+- On Windows and Linux, CI covers the platform-specific code (file URLs, path handling); live import, Add PDF, extraction, and cancel run on macOS (see DECISIONS.md).
 - In a fresh vault, the plugin installed only from the GitHub release assets loads, imports, and extracts, with the PDF.js worker loading without a network fetch.

@@ -53,3 +53,6 @@
 
 - **Bundle the legacy PDF.js build.** Both `pdf.mjs` and the embedded worker come from `pdfjs-dist/legacy/build`.
   The modern build calls 2025 APIs such as `Uint8Array.prototype.toHex`; without them (Node 24, Obsidian installers with older Electron) every PDF failed as unreadable. The legacy build polyfills them for +0.2 MB.
+
+- **Windows and Linux are covered by CI for 1.0.0; live smoke runs on macOS.** `npm run check` runs on all three platforms, including Windows file-URL tests.
+  The platform-specific code is the file-URL conversion and path case handling, both unit-tested per OS; the Obsidian and Zotero integration is the same on every desktop platform.

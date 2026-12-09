@@ -4,7 +4,7 @@
 
 ## Current Objective
 
-Release v1.0.0 to the Community Plugins directory (SPEC Release, ACCEPTANCE Release). Done: rescoped docs, configurable folders and port, Obsidian lint, LICENSE and notices, bundle check, 3-OS CI workflow, user README and CHANGELOG, release workflow. Public repo `mariusrueve/obsidian-zotero-literature-importer` (history anonymized before the first push). Left: Windows/Linux live smoke (or accept CI), tag 1.0.0, portal submission.
+Release v1.0.0 to the Community Plugins directory (SPEC Release, ACCEPTANCE Release). Done: rescoped docs, configurable folders and port, Obsidian lint, LICENSE and notices, bundle check, 3-OS CI workflow, user README and CHANGELOG, release workflow. Public repo `mariusrueve/obsidian-zotero-literature-importer` (history anonymized before the first push). Left: tag 1.0.0, portal submission. Windows/Linux: CI accepted (DECISIONS.md).
 
 ## Verified Working
 
@@ -18,7 +18,6 @@ Release v1.0.0 to the Community Plugins directory (SPEC Release, ACCEPTANCE Rele
 ## Open / Broken / Unverified
 
 - Not re-run live in the fresh vault: linked-file PDFs (none in the library since the fixture cleanup; verified live earlier, code path unchanged), multi-PDF choice, offline/disabled errors.
-- Windows and Linux live smoke (import stored + linked PDF, Add PDF, extract, cancel leaves vault unchanged): needs a machine or VM from the user.
 - Lint devDependencies carry 4 moderate `npm audit` findings (dev-only, not bundled).
 
 ## Active Constraints & Dead Ends
