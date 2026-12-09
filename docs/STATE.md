@@ -1,22 +1,22 @@
 # Project State
 
-**Branch** main | **HEAD** f3b924a (before history anonymization) | **Updated** 2026-12-09
+**Branch** main | **HEAD** d47bd41 | **Updated** 2026-12-09
 
 ## Current Objective
 
-Release v1.0.0 to the Community Plugins directory (SPEC Release, ACCEPTANCE Release). Done: rescoped docs, configurable folders and port, Obsidian lint, LICENSE and notices, bundle check, 3-OS CI workflow, user README and CHANGELOG, release workflow. Left: public repo and green CI, Windows/Linux live smoke, tag 1.0.0, fresh-vault check, portal submission.
+Release v1.0.0 to the Community Plugins directory (SPEC Release, ACCEPTANCE Release). Done: rescoped docs, configurable folders and port, Obsidian lint, LICENSE and notices, bundle check, 3-OS CI workflow, user README and CHANGELOG, release workflow. Public repo `mariusrueve/obsidian-zotero-literature-importer` (history anonymized before the first push). Left: fresh-vault check of the packaged plugin, Windows/Linux live smoke, tag 1.0.0, portal submission.
 
 ## Verified Working
 
-- `npm run check` (typecheck, `eslint-plugin-obsidianmd` with 0 warnings, 79 tests + 1 Windows-only skip, build, bundle check): passes on macOS, Node 26.
+- `npm run check` (typecheck, `eslint-plugin-obsidianmd` with 0 warnings, 79 tests + 1 platform skip, build, bundle check): green in CI on ubuntu, macos, windows (Node 24); Windows ran the drive-letter/UNC URL test. Extraction tests also pass locally with `Uint8Array` hex/base64 methods deleted.
+- Community list (11,447 plugins): no plugin uses the id `zotero-literature-importer` or the name.
 - `scripts/check-bundle.mjs` fails on planted `innerHTML =`, `fetch("https:…")`, `globalThis.pdfjsLib =`, and `/Users/` paths.
 - Live, Obsidian 1.15.1, `.dev-vault`: declarative settings tab lists 4 settings, all indexed for settings search; `a/../b` shows an inline error and is not saved; a valid folder saves to `data.json`. Port 23999 gives "not reachable at 127.0.0.1:23999"; 23119 pings. Review-table CSS loads from `styles.css`.
 - Earlier live acceptance (L13–L23, extraction) on macOS + Zotero 10.0.10: see this file's Git history.
 
 ## Open / Broken / Unverified
 
-- CI has never run: the GitHub repo does not exist yet. Windows tests (file URL drive/UNC) run only there.
-- Packaged-plugin extraction after the banner and lint changes not re-run live (the CLI targeted another vault); the fresh-vault check covers it.
+- The packaged plugin with the legacy PDF.js worker has not run in Obsidian yet (the CLI targeted another vault); the fresh-vault check covers it.
 - Windows and Linux live smoke (import stored + linked PDF, Add PDF, extract, cancel leaves vault unchanged): needs a machine or VM from the user.
 - Lint devDependencies carry 4 moderate `npm audit` findings (dev-only, not bundled).
 
@@ -32,7 +32,7 @@ Release v1.0.0 to the Community Plugins directory (SPEC Release, ACCEPTANCE Rele
 
 ## Immediate Next Step
 
-1. `gh repo create mariusrueve/obsidian-zotero-literature-importer --public --source . --push`, then `gh run watch` for CI on all three OSes.
+1. Fresh-vault check: new empty vault, copy `main.js`, `manifest.json`, `styles.css` into its plugin folder, enable, run Import paper (stored and linked PDF), Add PDF, Extract PDF text with default and custom folders. Then `npm version 1.0.0` and `git push --follow-tags`.
 
 ## Parking Lot
 
