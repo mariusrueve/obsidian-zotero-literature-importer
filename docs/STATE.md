@@ -4,11 +4,12 @@
 
 ## Current Objective
 
-Release v1.0.0 to the Community Plugins directory (SPEC Release, ACCEPTANCE Release). Done: rescoped docs, configurable folders and port, Obsidian lint, LICENSE and notices, bundle check, 3-OS CI workflow, user README and CHANGELOG, release workflow. Public repo `mariusrueve/obsidian-zotero-literature-importer` (history anonymized before the first push). Left: fresh-vault check of the packaged plugin, Windows/Linux live smoke, tag 1.0.0, portal submission.
+Release v1.0.0 to the Community Plugins directory (SPEC Release, ACCEPTANCE Release). Done: rescoped docs, configurable folders and port, Obsidian lint, LICENSE and notices, bundle check, 3-OS CI workflow, user README and CHANGELOG, release workflow. Public repo `mariusrueve/obsidian-zotero-literature-importer` (history anonymized before the first push). Left: Windows/Linux live smoke (or accept CI), tag 1.0.0, portal submission.
 
 ## Verified Working
 
 - `npm run check` (typecheck, `eslint-plugin-obsidianmd` with 0 warnings, 79 tests + 1 platform skip, build, bundle check): green in CI on ubuntu, macos, windows (Node 24); Windows ran the drive-letter/UNC URL test. Extraction tests also pass locally with `Uint8Array` hex/base64 methods deleted.
+- Fresh vault `scratch-vault/` (git-ignored), assets built from a clean clone of origin/main (= local build), Obsidian 1.15.1 + Zotero 10.0.10, every eval guarded by basePath: plugin enabled from scratch; Import paper via the real search modal (stored PDF, SHA-256 equals Zotero original); Extract PDF text with the legacy worker in Obsidian (18 pages, provenance, linked), no fetch/XHR by the plugin, `window.pdfjsLib` untouched and Obsidian's viewer (PDF.js 5.3.34) still renders; re-import and re-extract write nothing (vault hash equal); review Cancel leaves the vault byte-identical, Apply changes only the previewed `title` line and keeps prose; custom folders set via the settings tab: new import and extraction land in `Literature/…`, old derivative stays in place; Add PDF on the old-folder note reports present, on a stripped note copies byte-identically into `Literature/PDFs` and adds two lines; disable/enable without errors.
 - Community list (11,447 plugins): no plugin uses the id `zotero-literature-importer` or the name.
 - `scripts/check-bundle.mjs` fails on planted `innerHTML =`, `fetch("https:…")`, `globalThis.pdfjsLib =`, and `/Users/` paths.
 - Live, Obsidian 1.15.1, `.dev-vault`: declarative settings tab lists 4 settings, all indexed for settings search; `a/../b` shows an inline error and is not saved; a valid folder saves to `data.json`. Port 23999 gives "not reachable at 127.0.0.1:23999"; 23119 pings. Review-table CSS loads from `styles.css`.
@@ -16,7 +17,7 @@ Release v1.0.0 to the Community Plugins directory (SPEC Release, ACCEPTANCE Rele
 
 ## Open / Broken / Unverified
 
-- The packaged plugin with the legacy PDF.js worker has not run in Obsidian yet (the CLI targeted another vault); the fresh-vault check covers it.
+- Not re-run live in the fresh vault: linked-file PDFs (none in the library since the fixture cleanup; verified live earlier, code path unchanged), multi-PDF choice, offline/disabled errors.
 - Windows and Linux live smoke (import stored + linked PDF, Add PDF, extract, cancel leaves vault unchanged): needs a machine or VM from the user.
 - Lint devDependencies carry 4 moderate `npm audit` findings (dev-only, not bundled).
 
@@ -32,7 +33,7 @@ Release v1.0.0 to the Community Plugins directory (SPEC Release, ACCEPTANCE Rele
 
 ## Immediate Next Step
 
-1. Fresh-vault check: new empty vault, copy `main.js`, `manifest.json`, `styles.css` into its plugin folder, enable, run Import paper (stored and linked PDF), Add PDF, Extract PDF text with default and custom folders. Then `npm version 1.0.0` and `git push --follow-tags`.
+1. After the user confirms: `npm version 1.0.0 && git push --follow-tags`, then `gh run watch` for the Release workflow and check the release assets.
 
 ## Parking Lot
 
