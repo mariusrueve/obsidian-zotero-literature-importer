@@ -1,13 +1,14 @@
 # Project State
 
-**Branch** main | **HEAD** 5f2bdd5 | **Updated** 2026-12-09
+**Branch** main | **HEAD** d83f76f | **Updated** 2026-12-09
 
 ## Current Objective
 
-Pending. The ACCEPTANCE.md walk is done: every check is live-verified or recorded below as unreachable/unit-only. Agree the next objective.
+Pending. Acceptance and fixture cleanup are done. Agree the next objective.
 
 ## Verified Working
 
+- Fixture cleanup: `.dev-vault` has no `fx*` files and no reference to them or `ATTKEYAA`; first paper's note is metadata-only (its PDF was the fixture). Zotero has no linked-file attachments; prefs.js has no `baseAttachmentPath`; `~/ZoteroLinkedTest` deleted.
 - `npm run build` and `npm test`: 68/68 pass. Installed `.dev-vault` main.js is byte-identical to the HEAD build.
 - Live, Obsidian 1.15.1 + Zotero 10.0.10, `.dev-vault`, CLI `eval` driving the real modals; vault hashed before/after each run (contract and extraction lines passed earlier; see this file's Git history):
   - L13: with page size patched to 5 in the installed copy only, search "2026" listed all 17 matches over 4 pages; exact citekey from page 4 ranked first.
@@ -22,6 +23,7 @@ Pending. The ACCEPTANCE.md walk is done: every check is live-verified or recorde
 ## Open / Broken / Unverified
 
 - Missing citekey and distinct-path Unicode-form collision: unit only, unreachable live (see DECISIONS.md).
+- Fixture attachment `ATTKEYAA` is in Zotero's Trash, not purged; its path is now absolute to a deleted file. Harmless; delete it from the Trash.
 - `pages_failed` extraction has no triggering fixture. CJK cMaps are not bundled. `main.js` is 2.0 MB.
 
 ## Active Constraints & Dead Ends
@@ -35,9 +37,8 @@ Pending. The ACCEPTANCE.md walk is done: every check is live-verified or recorde
 
 ## Immediate Next Step
 
-1. Agree the next objective. Candidate: the cleanup parking item below, now that acceptance is closed.
+1. Agree the next objective. Candidate: run Add PDF on `paper/paperOneExample2025.md` to take its stored PDF, or the cMaps item below.
 
 ## Parking Lot
 
-- Remove the Zotero fixture attachment (`Linked Tëst Paper.pdf` on ITEMKEYA), `fx*` fixtures, and reset the base directory.
 - Bundle cMaps if CJK papers matter.
