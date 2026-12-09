@@ -97,12 +97,21 @@ void test("children keep only PDF attachments with local link modes", async () =
   assert.deepEqual(pdfs.map((p) => [p.key, p.linkMode]), [["P1", "imported_url"], ["P2", "linked_file"]]);
 });
 
+const urlClient = (url: string) => new ZoteroClient(async () => ({ status: 200, headers: { "content-type": "text/plain" }, body: url + "\n" }));
+
 void test("file URL decodes spaces and non-ASCII; non-file URLs are rejected", async () => {
-  const path = "/tmp/Linked Tëst Paper.pdf"; // NFD, as Zotero returns it
-  const url = pathToFileURL(path).href;
-  const client = new ZoteroClient(async () => ({ status: 200, headers: { "content-type": "text/plain" }, body: url + "\n" }));
-  assert.equal(await client.resolveAttachmentPath("A"), path);
+  const path = join(tmpdir(), "Linked Te\u0308st Paper.pdf"); // NFD, as Zotero on macOS returns it
+  assert.equal(await urlClient(pathToFileURL(path).href).resolveAttachmentPath("A"), path);
   await rejectsKind(new ZoteroClient(async () => ok("https://example.org/x.pdf")).resolveAttachmentPath("A"), "malformed");
+});
+
+void test("Windows file URLs: drive letters and UNC shares", { skip: process.platform !== "win32" }, async () => {
+  assert.equal(await urlClient("file:///C:/Users/x/T%C3%ABst%20Paper.pdf").resolveAttachmentPath("A"), "C:\\Users\\x\\T\u00ebst Paper.pdf");
+  assert.equal(await urlClient("file://server/share/Papers/a.pdf").resolveAttachmentPath("A"), "\\\\server\\share\\Papers\\a.pdf");
+});
+
+void test("POSIX file URLs: a host other than localhost is malformed", { skip: process.platform === "win32" }, async () => {
+  await rejectsKind(urlClient("file://server/share/a.pdf").resolveAttachmentPath("A"), "malformed");
 });
 
 void test("checkReadablePdf distinguishes missing, directory, non-PDF, and PDF", async () => {
