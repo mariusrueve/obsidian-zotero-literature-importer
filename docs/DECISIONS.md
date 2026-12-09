@@ -32,3 +32,12 @@
 
 - **An edit between preview and confirmation stops the write.** The user re-runs to review the current text; there is no automatic re-preview.
   The write compares the whole note with the previewed text inside `vault.process`, so only reviewed changes are ever applied.
+
+- **Bundle PDF.js with its worker embedded, passed as an explicit port.** The worker text is in main.js, started from a blob URL; the build strips `globalThis.pdfjsLib`.
+  An explicit port rules out PDF.js's silent main-thread fallback that imports workerSrc, and Obsidian's viewer keeps its own PDF.js under `window.pdfjsLib`.
+
+- **Identify a derivative by `generated_by`, and hash its text.** Identical output is a no-op; `content_sha256` separates a user edit from a changed PDF or converter in the replace prompt.
+  A file without our provenance is human-owned and never replaced; the hash makes the prompt say what would be lost.
+
+- **No text on any page writes nothing; some blank pages write a partial file.** Blank pages get a placeholder under their marker and are listed in `pages_without_text`.
+  A file of empty markers would look like a result for a scanned PDF, while a mixed PDF stays searchable without claiming completeness.
