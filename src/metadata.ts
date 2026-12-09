@@ -25,7 +25,7 @@ export interface PdfLink {
 }
 
 // Characters Obsidian rejects in file names or that break wikilinks.
-const UNSAFE_CHARS = /[\\/:*?"<>|#^[\]]/;
+export const UNSAFE_CHARS = /[\\/:*?"<>|#^[\]]/;
 const MAX_CITEKEY = 200;
 
 /** Returns why a citekey cannot name vault files, or null when it is safe. */

@@ -1,5 +1,6 @@
 import { type App, Modal, Notice, Plugin, Setting, SuggestModal, TFile, parseYaml } from "obsidian";
 import { basename } from "node:path";
+import { ExtractError, extractPdfText, type ExtractOutcome, type ReplaceRequest } from "./extract.ts";
 import type { FieldChange } from "./frontmatter.ts";
 import {
   ImportError,
@@ -14,6 +15,7 @@ import {
   type Review,
 } from "./importer.ts";
 import { ObsidianVault, localSource } from "./obsidian-io.ts";
+import { bundledReader, disposePdfWorker } from "./pdfjs.ts";
 import { ZoteroClient, ZoteroError, checkReadablePdf, type ZoteroItem } from "./zotero.ts";
 
 const FATAL_KINDS = new Set(["disabled", "offline", "timeout"]);
@@ -39,6 +41,35 @@ export default class ZoteroLiteratureImporter extends Plugin {
         return true;
       },
     });
+    this.addCommand({
+      id: "extract-pdf-text",
+      name: "Extract PDF text",
+      checkCallback: (checking) => {
+        const file = this.app.workspace.getActiveFile();
+        const pdf = file && this.app.metadataCache.getFileCache(file)?.frontmatter?.pdf;
+        if (!file || file.extension !== "md" || !pdf) return false;
+        if (!checking) void this.serial.run(() => this.extractFrom(file));
+        return true;
+      },
+    });
+  }
+
+  onunload(): void {
+    disposePdfWorker();
+  }
+
+  private async extractFrom(file: TFile): Promise<void> {
+    try {
+      const outcome = await extractPdfText(file.path, {
+        vault: new ObsidianVault(this.app),
+        reader: bundledReader(),
+        parse: parseYaml,
+        confirmReplace: (request) => new ReplaceModal(this.app, request).ask(),
+      });
+      reportExtract(outcome);
+    } catch (e) {
+      showError(e);
+    }
   }
 
   private deps(): ImportDeps {
@@ -168,8 +199,48 @@ function showConflict(title: string, message: string, paths?: string[]): void {
   new Notice(`${title}: ${message}${list}`, 0);
 }
 
+function pagesLabel(pages: number[]): string {
+  const list = pages.length > 12 ? `${pages.slice(0, 12).join(", ")}, … (${pages.length} pages)` : pages.join(", ");
+  return `${pages.length === 1 ? "page" : "pages"} ${list}`;
+}
+
+function reportExtract(outcome: ExtractOutcome): void {
+  switch (outcome.kind) {
+    case "extracted": {
+      const what = { created: "Extracted", replaced: "Re-extracted", unchanged: "Unchanged:" }[outcome.write];
+      const lines = [`${what} ${outcome.outPath} (${outcome.pages} page${outcome.pages === 1 ? "" : "s"}).`];
+      if (outcome.linked) lines.push(`Linked from ${outcome.notePath}.`);
+      if (outcome.blankPages.length) lines.push(`No embedded text on ${pagesLabel(outcome.blankPages)}; check those pages in the PDF.`);
+      if (outcome.failedPages.length) lines.push(`Extraction failed on ${pagesLabel(outcome.failedPages)}.`);
+      const partial = outcome.blankPages.length + outcome.failedPages.length > 0;
+      new Notice(partial ? `Partial extraction. ${lines.join("\n")}` : lines.join("\n"), partial ? 0 : undefined);
+      return;
+    }
+    case "no-pdf":
+      new Notice(`${outcome.message} Nothing was written.`, 0);
+      return;
+    case "no-text":
+      new Notice(
+        `${outcome.pdfPath} has no embedded text on any of its ${outcome.pages} pages; it looks scanned. OCR is not supported. Nothing was written; the note and PDF are unchanged.`,
+        0,
+      );
+      return;
+    case "unreadable":
+      new Notice(`Could not extract text from ${outcome.pdfPath}: ${outcome.message} Nothing was written; the note and PDF are unchanged.`, 0);
+      return;
+    case "conflict":
+      showConflict("Extraction stopped", outcome.message, outcome.paths);
+      return;
+    case "cancelled":
+      new Notice("Extraction cancelled. Nothing was written.");
+      return;
+  }
+}
+
 function showError(e: unknown): void {
-  if (e instanceof ZoteroError || e instanceof ImportError) {
+  if (e instanceof ExtractError) {
+    new Notice(e.message, 0);
+  } else if (e instanceof ZoteroError || e instanceof ImportError) {
     new Notice(e instanceof ZoteroError ? `${e.message} Nothing was written.` : e.message, 0);
   } else {
     console.error("[Zotero Literature Importer]", e);
@@ -367,6 +438,47 @@ class ReviewModal extends Modal {
       td.style.whiteSpace = "pre-wrap";
       td.style.verticalAlign = "top";
     }
+  }
+
+  private finish(ok: boolean): void {
+    this.answered = true;
+    this.resolve(ok);
+    this.close();
+  }
+
+  onClose(): void {
+    this.contentEl.empty();
+    if (!this.answered) this.resolve(false);
+  }
+}
+
+class ReplaceModal extends Modal {
+  private readonly request: ReplaceRequest;
+  private resolve: (ok: boolean) => void = () => {};
+  private answered = false;
+
+  constructor(app: App, request: ReplaceRequest) {
+    super(app);
+    this.request = request;
+  }
+
+  ask(): Promise<boolean> {
+    return new Promise((resolve) => {
+      this.resolve = resolve;
+      this.open();
+    });
+  }
+
+  onOpen(): void {
+    this.setTitle("Replace the extracted text?");
+    const { contentEl } = this;
+    contentEl.createEl("p", { text: `${this.request.path} differs from a fresh extraction:` });
+    const ul = contentEl.createEl("ul");
+    for (const r of this.request.reasons) ul.createEl("li", { text: r });
+    contentEl.createEl("p", { text: "Replacing it discards its current contents." });
+    new Setting(contentEl)
+      .addButton((b) => b.setButtonText("Keep current file").onClick(() => this.finish(false)))
+      .addButton((b) => b.setButtonText("Replace").setWarning().onClick(() => this.finish(true)));
   }
 
   private finish(ok: boolean): void {

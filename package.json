@@ -6,7 +6,7 @@
   "main": "main.js",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   },
   "scripts": {
     "dev": "node esbuild.config.mjs --watch",
@@ -19,6 +19,7 @@
     "@types/node": "22.20.7",
     "esbuild": "0.28.2",
     "obsidian": "1.14.4",
+    "pdfjs-dist": "6.5.438",
     "typescript": "5.9.3",
     "yaml": "2.9.1"
   }
