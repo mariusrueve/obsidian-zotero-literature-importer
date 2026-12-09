@@ -11,3 +11,15 @@
 
 - **Keep text extraction separate from import.** Generate a PDF.js page-marked derivative on demand from the vault copy.
   Search needs accessible text and page references. The copied PDF retains the exact layout, and extraction errors stay outside the import transaction.
+
+- **Reach Zotero through Node `http` on 127.0.0.1.** Not Obsidian `requestUrl` or renderer `fetch`; the desktop-only plugin keeps requests on loopback.
+  Socket error codes separate Zotero offline (ECONNREFUSED) from timeouts and HTTP errors, and no browser origin or user agent reaches Zotero.
+
+- **Resume a retry only from a byte-identical PDF.** A target PDF whose SHA-256 matches the chosen source is reused; any other file is a conflict.
+  This is the verifiable ownership that lets a retry finish after a failed rollback without adopting an unrelated PDF.
+
+- **Store library identity as `users/<id>` from the response's `library.id`.** A non-positive id stops the import instead of falling back to `/users/0`.
+  `/users/0` is a route alias, not a stable identity; users without Zotero sync must sign in before importing.
+
+- **Reject unsafe citekeys; never sanitize them.** Refuse `\ / : * ? " < > | # ^ [ ]`, control characters, edge whitespace or dots, and keys over 200 characters.
+  The citekey is stored verbatim and names the files, so the user corrects it in Zotero instead of the vault drifting from the source.
