@@ -1,0 +1,21 @@
+{
+  "name": "zotero-literature-importer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Selective local Zotero imports for Obsidian.",
+  "main": "main.js",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node esbuild.config.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && node esbuild.config.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "obsidian": "1.14.4",
+    "typescript": "5.9.3"
+  }
+}

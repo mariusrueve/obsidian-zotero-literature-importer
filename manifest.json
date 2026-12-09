@@ -1,0 +1,9 @@
+{
+  "id": "zotero-literature-importer",
+  "name": "Zotero Literature Importer",
+  "version": "0.1.0",
+  "minAppVersion": "1.14.4",
+  "description": "Import selected Zotero papers and local PDFs into your vault.",
+  "author": "Marius Rueve",
+  "isDesktopOnly": true
+}
