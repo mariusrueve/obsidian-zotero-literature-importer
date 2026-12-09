@@ -20,7 +20,7 @@ test("single readable PDF: copies byte-for-byte, links it, writes identity", asy
   const note = vault.files.get(NOTE) as string;
   assert.match(note, /pdf: "\[\[paper\/attachments\/pdf\/doeSynthetic2021\.pdf\]\]"/);
   assert.match(note, /zotero_attachment_key: "ATTA"/);
-  assert.match(note, /zotero_library: "users\/4242"/);
+  assert.match(note, /zotero_library: "user"/);
   assert.deepEqual(vault.log.filter((l) => l.startsWith("write")), [`write ${PDF}`, `write ${NOTE}`]);
 });
 
@@ -89,7 +89,7 @@ test("unrelated file at the PDF target is a conflict and survives", async () => 
 });
 
 test("existing note: same identity opens it, other identity or none is a conflict", async () => {
-  const mine = '---\nzotero_library: "users/4242"\nzotero_item_key: "ITEMAAAA"\n---\nbody';
+  const mine = '---\nzotero_library: "user"\nzotero_item_key: "ITEMAAAA"\n---\nbody';
   const moved = new FakeVault({ "elsewhere/renamed.md": mine });
   assert.deepEqual(await importPaper(item(), [A], { vault: moved, source: source(), prompts: prompts().prompts }), {
     kind: "existing",
@@ -101,7 +101,7 @@ test("existing note: same identity opens it, other identity or none is a conflic
   assert.equal(out.kind, "conflict");
   assert.deepEqual(out.kind === "conflict" && out.paths, ["a.md", "b.md"]);
 
-  for (const text of ['---\nzotero_library: "users/4242"\nzotero_item_key: "OTHERKEY"\n---\n', "plain note, no frontmatter", "---\n<<malformed>>\n---\n"]) {
+  for (const text of ['---\nzotero_library: "user"\nzotero_item_key: "OTHERKEY"\n---\n', "plain note, no frontmatter", "---\n<<malformed>>\n---\n"]) {
     const vault = new FakeVault({ [NOTE]: text });
     const before = vault.snapshot();
     const res = await importPaper(item(), [A], { vault, source: source(), prompts: prompts().prompts });
@@ -165,4 +165,20 @@ test("the vault is re-checked after the prompt", async () => {
   assert.equal(out.kind, "conflict");
   assert.equal(vault.files.get(NOTE), "appeared meanwhile");
   assert.ok(!vault.files.has(PDF));
+});
+
+test("My Library imports without a signed-in account id; group items are refused", async () => {
+  const vault = new FakeVault();
+  const signedOut = { ...item(), library: { type: "user", id: 0 } };
+  const out = await importPaper(signedOut, [A], { vault, source: source(), prompts: prompts().prompts });
+  assert.equal(out.kind, "created");
+  assert.match(vault.files.get(NOTE) as string, /zotero_library: "user"/);
+
+  const signedIn = { ...item(), library: { type: "user", id: 4242 } };
+  assert.deepEqual(await importPaper(signedIn, [A], { vault, source: source(), prompts: prompts().prompts }), { kind: "existing", notePath: NOTE });
+
+  const group = new FakeVault();
+  const res = await importPaper({ ...item(), library: { type: "group", id: 5 } }, [A], { vault: group, source: source(), prompts: prompts().prompts });
+  assert.equal(res.kind, "conflict");
+  assert.equal(group.log.length, 0);
 });

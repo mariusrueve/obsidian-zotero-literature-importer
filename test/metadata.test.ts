@@ -10,9 +10,9 @@ test("citekey safety", () => {
   }
 });
 
-test("library identity requires a positive user id", () => {
-  assert.equal(libraryIdentity(item()), "users/4242");
-  assert.equal(libraryIdentity({ ...item(), library: { type: "user", id: 0 } }), null);
+test("My Library identity ignores the account id; other libraries are refused", () => {
+  assert.equal(libraryIdentity(item()), "user");
+  assert.equal(libraryIdentity({ ...item(), library: { type: "user", id: 0 } }), "user");
   assert.equal(libraryIdentity({ ...item(), library: { type: "group", id: 5 } }), null);
 });
 
@@ -30,7 +30,7 @@ test("year only when unambiguous", () => {
 });
 
 test("fields: allowlist, omission, DOI from Extra", () => {
-  const f = paperFields(item({ DOI: undefined, extra: "tex.foo: bar\nDOI: 10.9/xyz", url: "  ", abstractNote: undefined }), "users/1");
+  const f = paperFields(item({ DOI: undefined, extra: "tex.foo: bar\nDOI: 10.9/xyz", url: "  ", abstractNote: undefined }), "user");
   assert.equal(f.doi, "10.9/xyz");
   assert.equal(f.url, undefined);
   assert.equal(f.abstract, undefined);
@@ -40,7 +40,7 @@ test("fields: allowlist, omission, DOI from Extra", () => {
 });
 
 test("rendered note is quoted YAML with identity, pdf link, empty relation", () => {
-  const text = renderNewNote(paperFields(item(), "users/4242"), { vaultPath: "paper/attachments/pdf/doeSynthetic2021.pdf", attachmentKey: "ATT1" });
+  const text = renderNewNote(paperFields(item(), "user"), { vaultPath: "paper/attachments/pdf/doeSynthetic2021.pdf", attachmentKey: "ATT1" });
   assert.equal(
     text,
     [
@@ -57,7 +57,7 @@ test("rendered note is quoted YAML with identity, pdf link, empty relation", () 
       'doi: "10.1234/test.5678"',
       'url: "https://example.org/paper"',
       'abstract: "Line one.\\nLine \\"two\\"."',
-      'zotero_library: "users/4242"',
+      'zotero_library: "user"',
       'zotero_item_key: "ITEMAAAA"',
       'zotero_attachment_key: "ATT1"',
       'pdf: "[[paper/attachments/pdf/doeSynthetic2021.pdf]]"',
@@ -66,5 +66,5 @@ test("rendered note is quoted YAML with identity, pdf link, empty relation", () 
       "",
     ].join("\n"),
   );
-  assert.doesNotMatch(renderNewNote(paperFields(item(), "users/4242"), null), /pdf:|zotero_attachment_key/);
+  assert.doesNotMatch(renderNewNote(paperFields(item(), "user"), null), /pdf:|zotero_attachment_key/);
 });

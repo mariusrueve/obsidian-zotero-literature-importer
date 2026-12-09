@@ -18,8 +18,8 @@
 - **Resume a retry only from a byte-identical PDF.** A target PDF whose SHA-256 matches the chosen source is reused; any other file is a conflict.
   This is the verifiable ownership that lets a retry finish after a failed rollback without adopting an unrelated PDF.
 
-- **Store library identity as `users/<id>` from the response's `library.id`.** A non-positive id stops the import instead of falling back to `/users/0`.
-  `/users/0` is a route alias, not a stable identity; users without Zotero sync must sign in before importing.
+- **Identify My Library as `zotero_library: "user"`, not by `library.id`.** Other library types are refused until group support defines `groups/<id>`.
+  The user library's numeric id is the signed-in account: missing without sync and changed on sign-in, while item keys persist.
 
 - **Reject unsafe citekeys; never sanitize them.** Refuse `\ / : * ? " < > | # ^ [ ]`, control characters, edge whitespace or dots, and keys over 200 characters.
   The citekey is stored verbatim and names the files, so the user corrects it in Zotero instead of the vault drifting from the source.

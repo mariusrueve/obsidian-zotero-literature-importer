@@ -43,11 +43,12 @@ export function citekeyProblem(citekey: unknown): string | null {
   return null;
 }
 
-/** Stable library identifier from the response; `/users/0` is only a route alias. */
+/**
+ * Stable library identity. My Library is "user": its numeric id is the signed-in
+ * account, which is absent offline and changes on sign-in, while item keys do not.
+ */
 export function libraryIdentity(item: ZoteroItem): string | null {
-  const { type, id } = item.library;
-  if (type === "user" && Number.isInteger(id) && id > 0) return `users/${id}`;
-  return null;
+  return item.library.type === "user" ? "user" : null;
 }
 
 export function notePath(citekey: string): string {

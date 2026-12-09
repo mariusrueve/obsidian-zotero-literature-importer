@@ -112,7 +112,7 @@ export async function preflight(item: ZoteroItem, vault: VaultPort): Promise<Pla
   if (!library) {
     return {
       kind: "conflict",
-      message: `Zotero reported no usable library identifier (${item.library.type} ${item.library.id}). Sign in to Zotero sync so My Library has a stable ID, then import again.`,
+      message: `This item is in a ${item.library.type} library. Only My Library is supported; nothing was written.`,
     };
   }
 
