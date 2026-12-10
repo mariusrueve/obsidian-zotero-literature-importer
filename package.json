@@ -1,6 +1,6 @@
 {
   "name": "zotero-literature-importer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Selective local Zotero imports for Obsidian.",
   "main": "main.js",

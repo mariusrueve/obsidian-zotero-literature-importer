@@ -1,7 +1,7 @@
 {
   "id": "zotero-literature-importer",
   "name": "Zotero Literature Importer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "minAppVersion": "1.15.1",
   "description": "Import papers from your local Zotero library as literature notes with PDF copies and searchable page-marked text.",
   "author": "Marius Rüve",
