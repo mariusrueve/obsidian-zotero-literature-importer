@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- Build: development dependencies install on Node 22.13 or newer, so the Community Plugins source review can install them. No change to the plugin itself.
+
 ## 1.0.0
 
 First public release.
