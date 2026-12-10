@@ -56,3 +56,6 @@
 
 - **Windows and Linux are covered by CI for 1.0.0; live smoke runs on macOS.** `npm run check` runs on all three platforms, including Windows file-URL tests.
   The platform-specific code is the file-URL conversion and path case handling, both unit-tested per OS; the Obsidian and Zotero integration is the same on every desktop platform.
+
+- **Dev tooling requires Node >=22.13 without `engine-strict`.** CI and `.nvmrc` still use Node 24; the plugin runs in Obsidian's Electron, not the project's Node.
+  The Community Plugins source review installs dependencies on an older Node: `engines >=24` with `engine-strict` made `npm ci` fail with EBADENGINE in 1.0.0.
